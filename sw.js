@@ -1,12 +1,13 @@
 // Service Worker untuk SIMULASI CAT BKN PWA
-// Versi v2.4.0 - Offline Support & Caching
+// Versi v2.4.2 - Offline Support & Caching
 
-const CACHE_NAME = 'cat-bkn-v2.4.1';
+const CACHE_NAME = 'cat-bkn-v2.4.2';
 const urlsToCache = [
   'index.html',
   'app.js',
   'env.js',
-  'env.example.js'
+  'env.example.js',
+  'data/sscasn-timeline.json'
 ];
 
 // Install event - cache required files

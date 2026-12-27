@@ -15,6 +15,7 @@ const ALLOWED_ORIGINS = [
 const RATE_LIMIT_WINDOW_MS = 60000; // 1 minute
 const RATE_LIMIT_MAX_REQUESTS = 30;
 const MAX_REQUEST_BYTES = 256 * 1024;
+const SSCASN_TIMELINE_API = 'https://api-rekrutmen.bkn.go.id/portal/api/tahapan';
 
 // In-memory rate limiting (per worker instance)
 const rateLimiter = new Map();
@@ -42,16 +43,129 @@ function checkRateLimit(ip) {
 function getCorsHeaders(origin) {
   return {
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY'
   };
 }
 
+function formatStageDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '');
+  if (!match) return '';
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
+}
+
+function formatStageRange(start, end) {
+  const startDate = formatStageDate(start);
+  const endDate = formatStageDate(end);
+  if (!startDate || !endDate) return 'Tanggal belum diumumkan';
+  const startYear = start.slice(0, 4);
+  const endYear = end.slice(0, 4);
+  return `${startDate}–${endDate} ${endYear}`;
+}
+
+function describeStage(name) {
+  if (name === 'Pendaftaran') {
+    return 'Pendaftaran, pembuatan akun, pemilihan formasi, unggah dokumen, dan verifikasi liveness mengikuti alur portal SSCASN serta ketentuan instansi. Portal tidak memisahkan tanggal liveness.';
+  }
+  if (name === 'Pengumuman Lowongan') {
+    return 'Periksa rincian formasi, persyaratan, dan pengumuman instansi pusat atau daerah melalui portal SSCASN.';
+  }
+  if (name.includes('Masa Sanggah')) {
+    return 'Ajukan sanggah melalui akun SSCASN sesuai ketentuan dan batas waktu yang diumumkan instansi.';
+  }
+  if (name.includes('Seleksi Administrasi')) {
+    return 'Periksa status dan hasil seleksi administrasi pada akun SSCASN serta pengumuman instansi.';
+  }
+  return 'Jadwal resmi nasional dari data SSCASN BKN. Periksa akun SSCASN dan pengumuman instansi untuk instruksi rinci.';
+}
+
+function stageStatus(name) {
+  if (name.startsWith('Pengumuman')) return 'PENGUMUMAN';
+  if (name === 'Pendaftaran') return 'PENDAFTARAN';
+  if (name.startsWith('Masa Sanggah')) return 'MASA SANGGAH';
+  if (name.startsWith('Pelaksanaan')) return 'PELAKSANAAN';
+  if (name === 'Pengisian DRH') return 'PEMBERKASAN';
+  return 'TAHAPAN RESMI';
+}
+
+async function fetchOfficialTimeline(apiKey) {
+  try {
+    const response = await fetch(SSCASN_TIMELINE_API, {
+      headers: {
+        Accept: 'application/json',
+        Origin: 'https://sscasn.bkn.go.id',
+        Referer: 'https://sscasn.bkn.go.id/'
+      },
+      cf: { cacheTtl: 60, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error(`SSCASN API returned ${response.status}`);
+
+    const payload = await response.json();
+    const records = (Array.isArray(payload.data) ? payload.data : []).filter(record =>
+      record.event_nama === 'Seleksi CASN Nasional 2026' &&
+      record.jenis_pengadaan_nama === 'CPNS' &&
+      Array.isArray(record.rekrutmen_tahapan)
+    );
+    if (records.length === 0) throw new Error('National CPNS timeline was not found');
+
+    const stagesByName = new Map();
+    for (const record of records) {
+      for (const stage of record.rekrutmen_tahapan) {
+        const name = String(stage.nama || '').replace(/\s+/g, ' ').trim();
+        if (!name) continue;
+        if (!stagesByName.has(name)) stagesByName.set(name, new Map());
+        const dateKey = `${stage.tanggal_mulai || ''}|${stage.tanggal_akhir || ''}`;
+        const variants = stagesByName.get(name);
+        const current = variants.get(dateKey) || { stage, count: 0 };
+        current.count++;
+        variants.set(dateKey, current);
+      }
+    }
+
+    const officialStages = [...stagesByName.entries()].map(([name, variants]) => {
+      const selected = [...variants.values()].sort((left, right) => right.count - left.count)[0].stage;
+      return { name, stage: selected };
+    }).sort((left, right) => (left.stage.urutan || 0) - (right.stage.urutan || 0));
+
+    const timeline = officialStages.map(({ name, stage }) => ({
+      date: formatStageRange(stage.tanggal_mulai, stage.tanggal_akhir),
+      status: stageStatus(name),
+      title: name === 'Pendaftaran' ? 'Pendaftaran, Pembuatan Akun & Verifikasi Liveness' : name,
+      desc: describeStage(name)
+    }));
+
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+    const upcoming = officialStages.filter(({ stage }) => (stage.tanggal_akhir || '').slice(0, 10) >= today).slice(0, 3);
+    const highlights = upcoming.map(({ name, stage }) => ({
+      title: name,
+      body: `${formatStageRange(stage.tanggal_mulai, stage.tanggal_akhir)}. Lihat detail terbaru di portal resmi SSCASN BKN.`
+    }));
+    const updatedAtWib = new Intl.DateTimeFormat('id-ID', {
+      dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta'
+    }).format(new Date());
+
+    return {
+      sourceBadge: 'Sinkron langsung SSCASN BKN',
+      updatedAtWib: `${updatedAtWib} WIB`,
+      fetchedAt: Date.now(),
+      timeline,
+      highlights,
+      citations: [{ uri: 'https://sscasn.bkn.go.id/', title: 'Portal Resmi SSCASN BKN — Timeline Pengadaan' }]
+    };
+  } catch (error) {
+    if (!apiKey) throw error;
+    console.error('Direct SSCASN timeline unavailable; using Google Search grounding:', error.message);
+    return fetchGroundedTimeline(apiKey);
+  }
+}
+
 async function handleGeminiRequest(body, apiKey) {
-  const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+  const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
   const fullUrl = `${apiUrl}?key=${encodeURIComponent(apiKey)}`;
 
   return await fetch(fullUrl, {
@@ -61,6 +175,46 @@ async function handleGeminiRequest(body, apiKey) {
     },
     body: JSON.stringify(body)
   });
+}
+
+async function fetchGroundedTimeline(apiKey) {
+  const prompt = `Cari timeline terbaru Seleksi CASN Nasional 2026 dari portal resmi SSCASN BKN (https://sscasn.bkn.go.id/), bukan jadwal seleksi sekolah kedinasan atau PPPK.
+Utamakan tanggal yang benar-benar tercantum di sumber resmi. Jangan mengarang tanggal. Kembalikan JSON valid saja dengan bentuk {"timeline":[{"date":"rentang tanggal","status":"status singkat","title":"nama tahap","desc":"deskripsi ringkas"}],"highlights":[{"title":"tahap terdekat","body":"tanggal dan keterangan"}]}.
+Sertakan tahap pembuatan akun/pendaftaran dan liveness bila tersedia; jika tidak ada tanggal khusus liveness, katakan demikian. Masukkan pengumuman lowongan, pendaftaran, seleksi administrasi/sanggah, SKD, SKB CAT dan tahapan berikutnya yang tercantum.`;
+  const response = await handleGeminiRequest({
+    contents: [{ parts: [{ text: prompt }] }],
+    tools: [{ google_search: {} }],
+    generationConfig: { responseMimeType: 'application/json' }
+  }, apiKey);
+  if (!response.ok) {
+    const errorBody = await response.text();
+    throw new Error(`Gemini timeline fallback returned ${response.status}: ${errorBody}`);
+  }
+
+  const result = await response.json();
+  const candidate = result?.candidates?.[0];
+  const text = candidate?.content?.parts?.map(part => part.text || '').join('') || '';
+  const parsed = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '').trim());
+  if (!Array.isArray(parsed.timeline) || parsed.timeline.length === 0) {
+    throw new Error('Grounded timeline response is empty');
+  }
+
+  const citations = (candidate.groundingMetadata?.groundingChunks || [])
+    .map(item => item.web)
+    .filter(web => web?.uri && web?.title)
+    .map(web => ({ uri: web.uri, title: web.title }));
+  const wibNow = new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta'
+  }).format(new Date());
+
+  return {
+    sourceBadge: 'Google Search • SSCASN/BKN',
+    updatedAtWib: `${wibNow} WIB`,
+    fetchedAt: Date.now(),
+    timeline: parsed.timeline,
+    highlights: Array.isArray(parsed.highlights) ? parsed.highlights : parsed.timeline.slice(0, 3),
+    citations: citations.length ? citations : [{ uri: 'https://sscasn.bkn.go.id/', title: 'Portal Resmi SSCASN BKN' }]
+  };
 }
 
 export default {
@@ -76,6 +230,30 @@ export default {
     // Handle CORS preflight OPTIONS request
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
+    const pathname = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
+    if (pathname === '/timeline' && request.method === 'GET') {
+      try {
+        const timeline = await fetchOfficialTimeline(env.GEMINI_API_KEY);
+        return new Response(JSON.stringify(timeline), {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            'Cache-Control': 'public, max-age=60',
+            'Content-Type': 'application/json; charset=utf-8'
+          }
+        });
+      } catch (error) {
+        return new Response(
+          JSON.stringify({ error: 'Official SSCASN timeline is temporarily unavailable' }),
+          { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+
+    if (pathname !== '/') {
+      return new Response('Not Found', { status: 404, headers: corsHeaders });
     }
 
     if (request.method !== 'POST') {
@@ -148,6 +326,7 @@ export default {
       });
 
     } catch (error) {
+        console.error('Unable to sync official SSCASN timeline:', error instanceof Error ? error.message : 'Unknown error');
       return new Response(
         JSON.stringify({ error: 'Proxy error', details: error.message || 'Unknown error' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

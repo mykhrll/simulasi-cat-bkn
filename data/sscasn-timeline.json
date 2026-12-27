@@ -1,0 +1,117 @@
+{
+  "sourceBadge": "Data Resmi SSCASN BKN",
+  "updatedAtWib": "27 Des 2026, 12.49 WIB",
+  "fetchedAt": 1798350566006,
+  "timeline": [
+    {
+      "date": "25 Nov–9 Des 2026",
+      "status": "PENGUMUMAN",
+      "title": "Pengumuman Lowongan",
+      "desc": "Periksa rincian formasi, persyaratan, dan pengumuman instansi pusat atau daerah melalui portal SSCASN."
+    },
+    {
+      "date": "27 Nov–27 Des 2026",
+      "status": "PENDAFTARAN",
+      "title": "Pendaftaran, Pembuatan Akun & Verifikasi Liveness",
+      "desc": "Pendaftaran, pembuatan akun, pemilihan formasi, unggah dokumen, dan verifikasi liveness mengikuti alur portal SSCASN serta ketentuan instansi. Portal tidak memisahkan tanggal liveness."
+    },
+    {
+      "date": "5 Jan–8 Jan 2027",
+      "status": "PENGUMUMAN",
+      "title": "Pengumuman Hasil Seleksi Administrasi",
+      "desc": "Periksa status dan hasil seleksi administrasi pada akun SSCASN serta pengumuman instansi."
+    },
+    {
+      "date": "9 Jan–11 Jan 2027",
+      "status": "MASA SANGGAH",
+      "title": "Masa Sanggah Administrasi",
+      "desc": "Ajukan sanggah melalui akun SSCASN sesuai ketentuan dan batas waktu yang diumumkan instansi."
+    },
+    {
+      "date": "14 Jan–16 Jan 2027",
+      "status": "PENGUMUMAN",
+      "title": "Pengumuman Pasca Sanggah Administrasi",
+      "desc": "Jadwal resmi nasional dari data SSCASN BKN. Periksa akun SSCASN dan pengumuman instansi untuk instruksi rinci."
+    },
+    {
+      "date": "27 Jan–1 Feb 2027",
+      "status": "PENGUMUMAN",
+      "title": "Pengumuman Jadwal SKD/Selkom",
+      "desc": "Jadwal resmi nasional dari data SSCASN BKN. Periksa akun SSCASN dan pengumuman instansi untuk instruksi rinci."
+    },
+    {
+      "date": "2 Feb–21 Feb 2027",
+      "status": "PELAKSANAAN",
+      "title": "Pelaksanaan SKD/Selkom",
+      "desc": "Jadwal resmi nasional dari data SSCASN BKN. Periksa akun SSCASN dan pengumuman instansi untuk instruksi rinci."
+    },
+    {
+      "date": "1 Mar–7 Mar 2027",
+      "status": "PENGUMUMAN",
+      "title": "Pengumuman Hasil SKD/Selkom",
+      "desc": "Jadwal resmi nasional dari data SSCASN BKN. Periksa akun SSCASN dan pengumuman instansi untuk instruksi rinci."
+    },
+    {
+      "date": "24 Mar–29 Mar 2027",
+      "status": "PENGUMUMAN",
+      "title": "Pengumuman Jadwal SKB/SKT/SKTT",
+      "desc": "Jadwal resmi nasional dari data SSCASN BKN. Periksa akun SSCASN dan pengumuman instansi untuk instruksi rinci."
+    },
+    {
+      "date": "30 Mar–6 Apr 2027",
+      "status": "PELAKSANAAN",
+      "title": "Pelaksanaan SKB CAT/SKT CAT/SKTT CAT Metode CAT",
+      "desc": "Jadwal resmi nasional dari data SSCASN BKN. Periksa akun SSCASN dan pengumuman instansi untuk instruksi rinci."
+    },
+    {
+      "date": "3 Apr–12 Apr 2027",
+      "status": "PELAKSANAAN",
+      "title": "Pelaksanaan SKB Tambahan/SKT non CAT/SKTT non CAT",
+      "desc": "Jadwal resmi nasional dari data SSCASN BKN. Periksa akun SSCASN dan pengumuman instansi untuk instruksi rinci."
+    },
+    {
+      "date": "15 Apr–20 Apr 2027",
+      "status": "PENGUMUMAN",
+      "title": "Pengumuman Pra Sanggah Hasil Integrasi Akhir",
+      "desc": "Jadwal resmi nasional dari data SSCASN BKN. Periksa akun SSCASN dan pengumuman instansi untuk instruksi rinci."
+    },
+    {
+      "date": "21 Apr–23 Apr 2027",
+      "status": "MASA SANGGAH",
+      "title": "Masa Sanggah Hasil Integrasi Akhir",
+      "desc": "Ajukan sanggah melalui akun SSCASN sesuai ketentuan dan batas waktu yang diumumkan instansi."
+    },
+    {
+      "date": "29 Apr–2 Mei 2027",
+      "status": "PENGUMUMAN",
+      "title": "Pengumuman Pasca Sanggah Hasil Integrasi Akhir",
+      "desc": "Jadwal resmi nasional dari data SSCASN BKN. Periksa akun SSCASN dan pengumuman instansi untuk instruksi rinci."
+    },
+    {
+      "date": "3 Mei–17 Mei 2027",
+      "status": "PEMBERKASAN",
+      "title": "Pengisian DRH",
+      "desc": "Jadwal resmi nasional dari data SSCASN BKN. Periksa akun SSCASN dan pengumuman instansi untuk instruksi rinci."
+    }
+  ],
+  "highlights": [
+    {
+      "title": "Pendaftaran",
+      "body": "27 Nov–27 Des 2026. Lihat detail terbaru di portal resmi SSCASN BKN."
+    },
+    {
+      "title": "Pengumuman Hasil Seleksi Administrasi",
+      "body": "5 Jan–8 Jan 2027. Lihat detail terbaru di portal resmi SSCASN BKN."
+    },
+    {
+      "title": "Masa Sanggah Administrasi",
+      "body": "9 Jan–11 Jan 2027. Lihat detail terbaru di portal resmi SSCASN BKN."
+    }
+  ],
+  "citations": [
+    {
+      "uri": "https://sscasn.bkn.go.id/",
+      "title": "Portal Resmi SSCASN BKN — Timeline Pengadaan"
+    }
+  ]
+}

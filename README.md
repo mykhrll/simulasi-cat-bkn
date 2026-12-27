@@ -1,17 +1,15 @@
 # 🏛️ SIMULASI CAT BKN — Platform Latihan & Simulasi SKD & SKB CPNS
 
-![Version](https://img.shields.io/badge/Version-2.4.1-0F2C59?style=for-the-badge)
-│   ├── env.example.js      # Template konfigurasi environment untuk penggunaan lokal
-│   ├── sw.js               # Service worker PWA
-│   └── workers/proxy.js    # Cloudflare Worker Gemini API proxy
+![Version](https://img.shields.io/badge/Version-2.4.2-0F2C59?style=for-the-badge)
 ![Format](https://img.shields.io/badge/Standar%20BKN-110%20Soal%20%7C%20100%20Menit-1D4ED8?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/Platform-Mobile%20%26%20Desktop%20PWA-16A34A?style=for-the-badge)
-![AI Powered](https://img.shields.io/badge/Gemini%20AI-Live%20News%20%26%20SKB%20Instansi-F59E0B?style=for-the-badge)
+![Timeline](https://img.shields.io/badge/Timeline-Vercel%20API%20%7C%20SSCASN%20BKN-0D9488?style=for-the-badge)
 
-🔗 **Repository GitHub:** [https://github.com/mykhrll/simulasi-cat-bkn](https://github.com/mykhrll/simulasi-cat-bkn)  
-🌐 **Live Web App (GitHub Pages):** [https://mykhrll.github.io/simulasi-cat-bkn/](https://mykhrll.github.io/simulasi-cat-bkn/)
+- 🔗 **Repository GitHub:** [https://github.com/mykhrll/simulasi-cat-bkn](https://github.com/mykhrll/simulasi-cat-bkn)
+- 🌐 **Live Web App (GitHub Pages):** [https://mykhrll.github.io/simulasi-cat-bkn/](https://mykhrll.github.io/simulasi-cat-bkn/)
+- ⏱️ **Timeline API (Vercel):** `https://simulasi-cat-bkn.vercel.app/api/timeline`
 
-Aplikasi web interaktif berbasis **Computer Assisted Test (CAT)** untuk latihan mandiri **Seleksi Kompetensi Dasar (SKD)**, **Seleksi Kompetensi Bidang (SKB) per Instansi**, serta **Simulasi Tes SKB Tambahan (Non-CAT)** CPNS yang terintegrasi dengan **Gemini AI** dan **Google Search Grounding**. Dirancang responsif agar berjalan mulus di **browser ponsel (Mobile Web)**, **laptop/desktop**, maupun dipasang sebagai aplikasi mandiri (**Progressive Web App / PWA**).
+Aplikasi web interaktif berbasis **Computer Assisted Test (CAT)** untuk latihan mandiri **Seleksi Kompetensi Dasar (SKD)**, **Seleksi Kompetensi Bidang (SKB) per Instansi**, serta **Simulasi Tes SKB Tambahan (Non-CAT)** CPNS. Dirancang responsif agar berjalan mulus di **browser ponsel (Mobile Web)**, **laptop/desktop**, maupun dipasang sebagai aplikasi mandiri (**Progressive Web App / PWA**).
 
 ---
 
@@ -19,18 +17,48 @@ Aplikasi web interaktif berbasis **Computer Assisted Test (CAT)** untuk latihan 
 
 ```text
 simulasi-cat-bkn/
-├── index.html          # UI utama (Tailwind CSS, Ruang CAT, Modal & PWA)
-├── app.js              # Logika aplikasi (Timer, Bank Soal, Generator AI, Kalkulator)
-├── env.js              # Konfigurasi environment API Key Gemini
-├── env.example.js      # Template konfigurasi environment untuk penggunaan lokal
-├── sw.js               # Service worker PWA
+├── api/
+│   └── timeline.js          # Vercel serverless function GET/OPTIONS /api/timeline (CORS exact-origin)
+├── data/
+│   └── sscasn-timeline.json # Snapshot fallback lokal timeline resmi SSCASN BKN
+├── scripts/
+│   └── sync-sscasn-timeline.mjs # Utilitas manual pembaruan snapshot fallback lokal
 ├── workers/
-│   ├── proxy.js        # Cloudflare Worker Gemini API proxy
-│   ├── wrangler.jsonc  # Konfigurasi deploy Wrangler
-│   └── wrangler.toml   # Konfigurasi kompatibilitas Wrangler
-├── .gitignore          # Daftar pengecualian file sistem operasi & editor
-└── README.md           # Dokumentasi lengkap fitur & panduan deploy
+│   ├── proxy.js             # Cloudflare Worker proxy untuk fitur AI Gemini
+│   ├── wrangler.jsonc       # Konfigurasi deploy Wrangler
+│   └── wrangler.toml        # Konfigurasi kompatibilitas Wrangler
+├── index.html               # UI utama (Tailwind CSS, Ruang CAT, Modal & PWA)
+├── app.js                   # Logika aplikasi (Timer, Bank Soal, Generator, Sinkronisasi Timeline)
+├── env.js                   # Konfigurasi URL proxy publik (tanpa API key)
+├── env.example.js           # Template konfigurasi environment untuk penggunaan lokal
+├── sw.js                    # Service worker PWA & cache offline snapshot fallback
+├── .gitignore               # Daftar pengecualian file lokal & cache
+└── README.md                # Dokumentasi lengkap fitur, arsitektur & panduan deploy
 ```
+
+---
+
+## ⏱️ Arsitektur Timeline Resmi SSCASN BKN
+
+Frontend GitHub Pages tidak dapat memanggil API publik BKN secara langsung karena pembatasan CORS browser. Untuk menjaga pembaruan timeline tetap aman tanpa API key:
+
+1. **Sumber Resmi:** `https://api-rekrutmen.bkn.go.id/portal/api/tahapan` (referensi portal: [https://sscasn.bkn.go.id/](https://sscasn.bkn.go.id/)).
+2. **Backend Vercel (`GET /api/timeline`):**
+   * Mengambil data publik BKN langsung dari server Vercel (`https://simulasi-cat-bkn.vercel.app/api/timeline`).
+   * Menormalisasi record `Seleksi CASN Nasional 2026` dengan `jenis_pengadaan_nama: "CPNS"`, mengabaikan tahap tanpa nama, dan menggabungkan tanggal mayoritas antarinstansi.
+   * Mengembalikan JSON terstruktur berisi `timeline`, `highlights`, `updatedAtWib`, `fetchedAt`, `institutionCount`, `source`, `sourceBadge`, serta tautan sumber resmi SSCASN.
+   * Tidak memerlukan Gemini API key maupun secret apa pun.
+   * Menerapkan **CORS exact-origin** khusus `https://mykhrll.github.io`, hanya mendukung method `GET` dan `OPTIONS`, serta menolak origin lain dengan HTTP `403`.
+   * Menggunakan **cache edge singkat** (`Cache-Control: public, max-age=60, s-maxage=120, stale-while-revalidate=300`) dengan `Vary: Origin`.
+3. **Jadwal Sinkronisasi Frontend (`app.js`):**
+   * Saat aplikasi pertama kali dibuka.
+   * Saat tab **Info, Timeline & SKB** dipilih.
+   * Secara otomatis tiap **5 menit** selama halaman aktif (dan saat kembali visible).
+   * Saat pengguna menekan tombol **Sinkronkan Timeline SSCASN**.
+4. **Mekanisme Fallback & Indikator Sumber:**
+   * Jika endpoint live berhasil, label sumber menampilkan badge hijau **Live Resmi SSCASN BKN**.
+   * Jika endpoint live gagal (timeout, gangguan jaringan, atau blokir upstream), aplikasi otomatis mempertahankan cache data live terakhir (**Fallback Cache Live • SSCASN BKN**) atau beralih ke snapshot lokal `data/sscasn-timeline.json` (**Fallback Snapshot Lokal • SSCASN BKN**), lalu data bawaan di `app.js` bila diperlukan.
+   * Snapshot fallback dapat diperbarui manual secara lokal dengan `node scripts/sync-sscasn-timeline.mjs`.
 
 ---
 
@@ -46,7 +74,7 @@ simulasi-cat-bkn/
    * Auto-refresh paket SKD & SKB setiap pukul 00:00 WIB
 
 3. **Generator Soal Tanpa Batas:**
-   * Generate soal 1-500 secara instant (Hybrid AI & Parametrik)
+   * Generate soal 1-500 secara instan (Hybrid AI & Parametrik)
    * Komposisi TWK/TIU/TKP proporsional atau sesuai permintaan
 
 4. **Ruang CAT (2 Mode):**
@@ -75,32 +103,36 @@ simulasi-cat-bkn/
 
 ## 🔐 Keamanan API Key
 
-Frontend GitHub Pages mengirim request AI ke Cloudflare Worker melalui `API_PROXY_URL`.
-Simpan `GEMINI_API_KEY` sebagai Worker secret; jangan isi key ke `env.js`, frontend,
-repository, atau `localStorage`. URL Worker bukan secret dan boleh berada di `env.js`.
-
-Deploy Worker dari folder `workers` dengan `npx wrangler secret put GEMINI_API_KEY`
-dan `npx wrangler deploy`. Pastikan `env.js` menunjuk ke URL Worker yang benar.
-Rate limiting saat ini bersifat best-effort per instance Worker; gunakan Cloudflare
-Rate Limiting rules untuk batas yang lebih konsisten.
-
-Jika proxy tidak tersedia, generator soal lokal tetap berjalan. Key yang pernah
-terpublikasi di riwayat Git harus dicabut dan diganti.
-
-**Tanpa API Key:** aplikasi tetap berjalan dengan generator soal lokal.
+* Endpoint timeline **`GET /api/timeline` di Vercel tidak memerlukan API key** karena membaca API publik resmi SSCASN BKN.
+* Fitur AI opsional (generator soal/analisis) dikirim melalui `API_PROXY_URL` ke Cloudflare Worker. Simpan `GEMINI_API_KEY` hanya sebagai secret Cloudflare Worker; **jangan** menaruh API key di `env.js`, frontend, repository Git, atau `localStorage`.
+* Bila proxy AI tidak tersedia atau kuota terbatas, aplikasi tetap berjalan penuh menggunakan generator soal lokal.
+* Deploy Worker (bila dibutuhkan) dari folder `workers/` dengan `npx wrangler secret put GEMINI_API_KEY` dan `npx wrangler deploy`.
 
 ---
 
-## 🚀 Deploy di GitHub Pages
+## 🚀 Deploy
 
-1. File utama berada di folder root pada branch `main`
-2. Settings → Pages → Deploy from branch → `main` → `/ (root)`
-3. Situs aktif di: https://mykhrll.github.io/simulasi-cat-bkn/
-4. Tambahkan ke Layar Utama untuk instalasi mandiri
+### Frontend (GitHub Pages)
+1. Branch `main`, folder `/ (root)`.
+2. Situs aktif di: https://mykhrll.github.io/simulasi-cat-bkn/
+3. Tambahkan ke Layar Utama untuk instalasi sebagai PWA.
+
+### API Timeline (Vercel)
+1. Project Vercel `simulasi-cat-bkn` terhubung ke repository GitHub ini.
+2. Push ke branch `main` otomatis membangun dan men-deploy endpoint serverless `https://simulasi-cat-bkn.vercel.app/api/timeline` dari `api/timeline.js`.
+3. Tidak ada environment variable atau secret yang perlu ditambahkan untuk endpoint timeline.
 
 ---
 
 ## 📝 Changelog
+
+### v2.4.2 - Vercel Live SSCASN Timeline API
+* Menambahkan endpoint Vercel serverless `GET /api/timeline` (`api/timeline.js`) yang membaca langsung API resmi tahapan SSCASN BKN tanpa API key
+* Menerapkan CORS exact-origin khusus `https://mykhrll.github.io`, dukungan `OPTIONS`/`GET` saja, dan cache edge singkat (`s-maxage=120`)
+* Mengarahkan `app.js` ke endpoint live Vercel dengan fallback berlapis ke cache live terakhir dan snapshot lokal `data/sscasn-timeline.json`
+* Membedakan label badge sumber live vs fallback pada UI dan menambahkan snapshot fallback ke precache service worker `sw.js`
+* Sinkronisasi otomatis saat aplikasi dibuka, tab Info dipilih, halaman aktif tiap 5 menit, dan tombol manual
+* Merapikan `README.md` (menghapus artefak badge/tree, mendokumentasikan arsitektur Vercel, fallback, dan struktur file terbaru)
 
 ### v2.4.1 - Timeline SSCASN & Secure Proxy
 * Sinkronisasi fallback timeline dengan jadwal resmi portal SSCASN BKN per 27 Desember 2026

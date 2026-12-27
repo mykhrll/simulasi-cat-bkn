@@ -1,5 +1,5 @@
 // ============================================================================
-// SIMULASI CAT BKN v2.4.1 — APPLICATION ENGINE (app.js)
+// SIMULASI CAT BKN v2.4.2 — APPLICATION ENGINE (app.js)
 // Repository: https://github.com/mykhrll/simulasi-cat-bkn
 // ============================================================================
 
@@ -1040,6 +1040,11 @@ let examTimerInterval = null;
 let dailyCountdownInterval = null;
 let currentReviewFilter = 'ALL';
 let confirmModalCallback = null;
+const NEWS_AUTO_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+const TIMELINE_API_URL = 'https://simulasi-cat-bkn.vercel.app/api/timeline';
+const TIMELINE_FALLBACK_SNAPSHOT_URL = './data/sscasn-timeline.json';
+let newsRefreshInFlight = false;
+let newsLastRefreshAttemptAt = 0;
 
 function getCombinedBank() {
   return [...BASE_QUESTION_BANK, ...customQuestions];
@@ -1156,7 +1161,7 @@ function updateLiveWibClock() {
     safeStorage.setItem(STORAGE_KEYS.DAILY_STATE, wib.dateKey);
     safeStorage.removeItem(STORAGE_KEYS.SKB_DAILY_CACHE);
     showToast('Pergantian hari 00:00 WIB! Paket soal harian SKD & SKB telah diperbarui otomatis.', 'info');
-    refreshLiveCpnsNewsWithAI(true);
+    refreshOfficialTimeline(true);
   } else if (!savedDay) {
     safeStorage.setItem(STORAGE_KEYS.DAILY_STATE, wib.dateKey);
   }
@@ -2293,8 +2298,9 @@ function filterInfoSection(sectionKey) {
 }
 
 const DEFAULT_NEWS_DATA = {
-  updatedAtWib: 'Pembaruan data: 27 Desember 2026 • Portal SSCASN BKN',
-  sourceBadge: 'Jadwal Resmi SSCASN BKN',
+  source: 'fallback',
+  updatedAtWib: '27 Des 2026, 12.49 WIB (snapshot bawaan)',
+  sourceBadge: 'Fallback Snapshot Lokal • SSCASN BKN',
   citations: [{ uri: 'https://sscasn.bkn.go.id/', title: 'Portal Resmi SSCASN BKN — Timeline Pengadaan' }],
   timeline: [
     {
@@ -2362,8 +2368,20 @@ function renderNewsAndTimeline() {
   const highlightsList = document.getElementById('dynamic-news-highlights');
   const citationsBox = document.getElementById('news-grounding-citations');
 
-  if (updatedLabel) updatedLabel.textContent = `Pembaruan Terakhir: ${newsData.updatedAtWib}`;
-  if (badgeEl) badgeEl.textContent = newsData.sourceBadge || 'AI Grounded';
+  if (updatedLabel) {
+    const modeLabel = newsData.source === 'live' ? 'Pembaruan Live Terakhir' : 'Data Fallback Terakhir';
+    updatedLabel.textContent = `${modeLabel}: ${newsData.updatedAtWib}`;
+  }
+  if (badgeEl) {
+    const isLive = newsData.source === 'live';
+    const isCachedFallback = newsData.source === 'fallback-cache';
+    badgeEl.textContent = newsData.sourceBadge || (isLive ? 'Live • SSCASN BKN' : 'Fallback Snapshot Lokal • SSCASN BKN');
+    badgeEl.className = isLive
+      ? 'px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold'
+      : (isCachedFallback
+        ? 'px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-extrabold'
+        : 'px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-extrabold');
+  }
 
   if (timelineList) {
     timelineList.innerHTML = '';
@@ -2404,7 +2422,7 @@ function renderNewsAndTimeline() {
   if (citationsBox) {
     if (Array.isArray(newsData.citations) && newsData.citations.length > 0) {
       citationsBox.classList.remove('hidden');
-      citationsBox.innerHTML = '<strong class="block text-slate-700">Sumber Berita Terkini (Google Search):</strong>' +
+      citationsBox.innerHTML = '<strong class="block text-slate-700">Sumber Resmi:</strong>' +
         newsData.citations.slice(0, 3).map(c =>
           `<a href="${escapeHtml(c.uri)}" target="_blank" rel="noopener noreferrer" class="block text-[#1D4ED8] hover:underline truncate">🔗 ${escapeHtml(c.title)}</a>`
         ).join('');
@@ -2414,64 +2432,123 @@ function renderNewsAndTimeline() {
   }
 }
 
-async function refreshLiveCpnsNewsWithAI(isSilentAuto = false) {
+function maybeRefreshOfficialTimeline() {
+  if (document.visibilityState === 'hidden' || newsRefreshInFlight) return;
+  if (Date.now() - newsLastRefreshAttemptAt < NEWS_AUTO_REFRESH_INTERVAL_MS) return;
+
+  let cachedAt = 0;
+  let cachedSource = '';
+  try {
+    const cached = JSON.parse(safeStorage.getItem(STORAGE_KEYS.LIVE_NEWS_CACHE) || '{}');
+    cachedAt = Number(cached.fetchedAt) || 0;
+    cachedSource = cached.source || '';
+  } catch (e) { /* refresh if cached data is invalid */ }
+
+  if (cachedSource !== 'live' || Date.now() - cachedAt >= NEWS_AUTO_REFRESH_INTERVAL_MS) {
+    refreshOfficialTimeline(true);
+  }
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs, cacheMode = 'default') {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      cache: cacheMode,
+      headers: { Accept: 'application/json' },
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function applyTimelineFallback(isSilentAuto) {
+  let cached = null;
+  try {
+    const raw = safeStorage.getItem(STORAGE_KEYS.LIVE_NEWS_CACHE);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.timeline) && parsed.timeline.length > 0) {
+        cached = parsed;
+      }
+    }
+  } catch (e) { /* ignore corrupt cache */ }
+
+  if (cached && (cached.source === 'live' || cached.source === 'fallback-cache')) {
+    const fallbackCached = {
+      ...cached,
+      source: 'fallback-cache',
+      sourceBadge: 'Fallback Cache Live • SSCASN BKN'
+    };
+    safeStorage.setItem(STORAGE_KEYS.LIVE_NEWS_CACHE, JSON.stringify(fallbackCached));
+    renderNewsAndTimeline();
+    if (!isSilentAuto) {
+      showToast('Endpoint live sedang tidak tersedia. Menampilkan cache data live terakhir.', 'warning');
+    }
+    return;
+  }
+
+  try {
+    const snapshotUrl = new URL(TIMELINE_FALLBACK_SNAPSHOT_URL, window.location.href);
+    const snapshotData = await fetchJsonWithTimeout(snapshotUrl, 8000, 'no-store');
+    if (!Array.isArray(snapshotData.timeline) || snapshotData.timeline.length === 0) {
+      throw new Error('Snapshot fallback kosong');
+    }
+    const fallbackSnapshot = {
+      ...snapshotData,
+      source: 'fallback',
+      sourceBadge: 'Fallback Snapshot Lokal • SSCASN BKN'
+    };
+    safeStorage.setItem(STORAGE_KEYS.LIVE_NEWS_CACHE, JSON.stringify(fallbackSnapshot));
+    renderNewsAndTimeline();
+    if (!isSilentAuto) {
+      showToast('Endpoint live gagal diakses. Menampilkan snapshot lokal SSCASN BKN.', 'warning');
+    }
+  } catch (fallbackErr) {
+    renderNewsAndTimeline();
+    if (!isSilentAuto) {
+      showToast('Sinkronisasi SSCASN gagal. Menampilkan data bawaan terakhir.', 'warning');
+    }
+  }
+}
+
+async function refreshOfficialTimeline(isSilentAuto = false) {
+  if (newsRefreshInFlight) return;
+  newsRefreshInFlight = true;
+  newsLastRefreshAttemptAt = Date.now();
+
   const btn = document.getElementById('btn-refresh-live-news');
   const origHtml = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<span>⏳ Mencari Berita Terkini...</span>';
+    btn.innerHTML = '<span>⏳ Mengambil jadwal resmi BKN...</span>';
   }
 
+  const timeoutMs = Number(window.ENV?.REQUEST_TIMEOUT_MS) || 15000;
   try {
-    const wib = getWibDateParts();
-    const prompt = `Cari jadwal dan berita seleksi CASN 2026–2027 terbaru per ${wib.dateString}, dengan prioritas portal resmi SSCASN BKN (https://sscasn.bkn.go.id/) dan pengumuman resmi BKN/instansi.
-  Jangan mengarang tanggal, kuota, kebijakan, atau tahap. Jika tanggal suatu tahap tidak diumumkan, tulis "belum diumumkan". Bedakan jadwal nasional dari jadwal khusus instansi.
-Kembalikan HANYA JSON valid (tanpa markdown) dengan struktur persis berikut:
-{
-  "timeline": [
-    { "date": "tanggal tahapan", "status": "STATUS SINGKAT", "title": "Judul Tahapan", "desc": "Penjelasan singkat 1-2 kalimat" }
-  ],
-  "highlights": [
-    { "title": "Judul Poin Berita Terkini", "body": "Ringkasan fakta & kuota formasi instansi" }
-  ]
-}
-Berikan 5 item timeline kronologis dan 3 item highlights berita terkini.`;
-
-    const payload = {
-      contents: [{ parts: [{ text: prompt }] }],
-      tools: [{ google_search: {} }]
-    };
-
-    const raw = await callGeminiApiWithBackoff(payload, 2);
-    const text = raw?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error('JSON berita tidak ditemukan');
-
-    const parsed = JSON.parse(jsonMatch[0]);
-    const attributions = raw?.candidates?.[0]?.groundingMetadata?.groundingAttributions || [];
-    const citations = attributions
-      .map(a => ({ uri: a.web?.uri, title: a.web?.title }))
-      .filter(s => s.uri && s.title);
+    const endpoint = window.ENV?.TIMELINE_API_URL || TIMELINE_API_URL;
+    const liveData = await fetchJsonWithTimeout(endpoint, timeoutMs, isSilentAuto ? 'default' : 'no-cache');
+    if (!Array.isArray(liveData.timeline) || liveData.timeline.length === 0) {
+      throw new Error('Data timeline SSCASN kosong');
+    }
 
     const updatedCache = {
-      dateKey: wib.dateKey,
-      updatedAtWib: `${wib.dateString} • ${wib.timeString}`,
-      sourceBadge: 'Live AI Search',
-      timeline: Array.isArray(parsed.timeline) && parsed.timeline.length > 0 ? parsed.timeline : DEFAULT_NEWS_DATA.timeline,
-      highlights: Array.isArray(parsed.highlights) && parsed.highlights.length > 0 ? parsed.highlights : DEFAULT_NEWS_DATA.highlights,
-      citations
+      ...liveData,
+      source: 'live',
+      sourceBadge: liveData.sourceBadge || 'Live Resmi SSCASN BKN',
+      upstreamFetchedAt: Number(liveData.fetchedAt) || Date.now(),
+      fetchedAt: Date.now()
     };
-
     safeStorage.setItem(STORAGE_KEYS.LIVE_NEWS_CACHE, JSON.stringify(updatedCache));
     renderNewsAndTimeline();
-    if (!isSilentAuto) {
-      showToast('Berita & Timeline CPNS 2026 berhasil diperbarui dari tren informasi terkini!', 'success');
-    }
+    if (!isSilentAuto) showToast('Timeline live berhasil disinkronkan dari API resmi SSCASN BKN.', 'success');
   } catch (err) {
-    if (!isSilentAuto) {
-      showToast('Menampilkan jadwal terverifikasi terbaru (koneksi pencarian berita sedang sibuk).', 'info');
-    }
+    await applyTimelineFallback(isSilentAuto);
   } finally {
+    newsRefreshInFlight = false;
     if (btn) {
       btn.disabled = false;
       btn.innerHTML = origHtml;
@@ -3119,8 +3196,9 @@ function downloadAppLogoPng() {
 
 function initCookieBanner() {
   const prefs = safeStorage.getItem(STORAGE_KEYS.COOKIE_PREFS);
+  const cookieAccepted = document.cookie.split(';').some(cookie => cookie.trim() === 'cat_bkn_consent=accepted');
   const banner = document.getElementById('cookie-consent-banner');
-  if (!prefs && banner) {
+  if (!prefs && !cookieAccepted && banner) {
     banner.classList.remove('hidden');
   }
 }
@@ -3136,6 +3214,8 @@ function acceptAllCookies() {
 function clearOptionalCookies() {
   safeStorage.removeItem(STORAGE_KEYS.COOKIE_PREFS);
   document.cookie = 'cat_bkn_consent=; max-age=0; path=/';
+  const banner = document.getElementById('cookie-consent-banner');
+  if (banner) banner.classList.remove('hidden');
   showToast('Preferensi cookie telah di-reset.', 'info');
 }
 
@@ -3209,6 +3289,7 @@ function switchTab(tabName) {
   } else if (tabName === 'info') {
     renderBerkasChecklist();
     calculateFinalCpnsScore();
+    maybeRefreshOfficialTimeline();
   }
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3339,14 +3420,9 @@ function initApp() {
   calculateFinalCpnsScore();
   refreshApiKeyUI();
 
-  // Auto-sync live news once per WIB day if not yet fetched today
-  try {
-    const wib = getWibDateParts();
-    const cachedNews = JSON.parse(safeStorage.getItem(STORAGE_KEYS.LIVE_NEWS_CACHE) || '{}');
-    if (cachedNews.dateKey !== wib.dateKey) {
-      refreshLiveCpnsNewsWithAI(true);
-    }
-  } catch (e) { /* ignore */ }
+  maybeRefreshOfficialTimeline();
+  setInterval(maybeRefreshOfficialTimeline, NEWS_AUTO_REFRESH_INTERVAL_MS);
+  document.addEventListener('visibilitychange', maybeRefreshOfficialTimeline);
 
   if (activeSession) {
     sessionMode = activeSession.mode || 'study';
