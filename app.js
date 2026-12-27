@@ -31,15 +31,22 @@ const safeStorage = {
   }
 };
 
-const BUILTIN_GEMINI_KEY = "AQ.Ab8RN6JlBZiYQMYIKpGTQVsTxWLjazzMnCQ8HpkAkcPhc7wYfw";
+// SECURITY NOTICE: API key removed for security reasons
+// Users must configure their own API key in env.js or provide via UI
+// See env.example.js for template configuration
 
 function getActiveGeminiApiKey() {
+  // Priority 1: User saved API key in localStorage
   const userSaved = safeStorage.getItem('cat_bkn_user_gemini_api_key_v1');
-  if (userSaved && userSaved.trim().length > 10) return userSaved.trim();
-  if (window.ENV && window.ENV.GEMINI_API_KEY && window.ENV.GEMINI_API_KEY.trim().length > 10) {
+  if (userSaved && userSaved.trim().length > 35) return userSaved.trim();
+  
+  // Priority 2: API key from env.js configuration
+  if (window.ENV && window.ENV.GEMINI_API_KEY && window.ENV.GEMINI_API_KEY.trim().length > 35) {
     return window.ENV.GEMINI_API_KEY.trim();
   }
-  return BUILTIN_GEMINI_KEY;
+  
+  // No API key configured - application will use fallback local generator
+  return null;
 }
 
 const STORAGE_KEYS = {
