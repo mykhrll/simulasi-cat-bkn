@@ -1,6 +1,6 @@
 # 🏛️ SIMULASI CAT BKN — Platform Latihan & Simulasi SKD & SKB CPNS
 
-![Version](https://img.shields.io/badge/Version-2.4.2-0F2C59?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-2.4.3-0F2C59?style=for-the-badge)
 ![Format](https://img.shields.io/badge/Standar%20BKN-110%20Soal%20%7C%20100%20Menit-1D4ED8?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/Platform-Mobile%20%26%20Desktop%20PWA-16A34A?style=for-the-badge)
 ![Timeline](https://img.shields.io/badge/Timeline-Vercel%20API%20%7C%20SSCASN%20BKN-0D9488?style=for-the-badge)
@@ -27,8 +27,9 @@ simulasi-cat-bkn/
 │   ├── proxy.js             # Cloudflare Worker proxy untuk fitur AI Gemini
 │   ├── wrangler.jsonc       # Konfigurasi deploy Wrangler
 │   └── wrangler.toml        # Konfigurasi kompatibilitas Wrangler
-├── index.html               # UI utama (Tailwind CSS, Ruang CAT, Modal & PWA)
-├── app.js                   # Logika aplikasi (Timer, Bank Soal, Generator, Sinkronisasi Timeline)
+├── index.html               # UI utama (Tailwind CSS, Ruang CAT, Katalog SKB, Modal & PWA)
+├── skb-data.js              # Profil 23 instansi aktif CPNS 2026 + Umum & 72 soal kurasi SKB
+├── app.js                   # Logika aplikasi (Timer, Bank Soal, Generator AI, Sinkronisasi Timeline)
 ├── env.js                   # Konfigurasi URL proxy publik (tanpa API key)
 ├── env.example.js           # Template konfigurasi environment untuk penggunaan lokal
 ├── sw.js                    # Service worker PWA & cache offline snapshot fallback
@@ -125,6 +126,14 @@ Frontend GitHub Pages tidak dapat memanggil API publik BKN secara langsung karen
 ---
 
 ## 📝 Changelog
+
+### v2.4.3 - Katalog & Simulasi SKB 23 Instansi Aktif CPNS 2026 + Perbaikan Generator AI
+* Menambahkan `skb-data.js` berisi profil lengkap **23 instansi aktif CPNS 2026** (bersumber dari API publik resmi BKN) ditambah opsi `Pemda & Umum`, lengkap dengan rumpun posisi, kisi-kisi SKB CAT, gambaran tes tambahan non-CAT, dan tautan pengumuman resmi masing-masing instansi
+* Memperluas bank kurasi SKB dari 14 soal menjadi **72 soal spesifik** (3 soal kurasi per instansi, 5 opsi, petunjuk, dan pembahasan berbasis regulasi)
+* Menambahkan dropdown instansi terkelompok dan **katalog instansi interaktif yang bisa dicari** dengan tombol cepat `Lihat Tes`, `Simulasi`, dan tautan pengumuman resmi
+* Memprioritaskan soal sesuai instansi terpilih pada `buildSkbInstansiQuestionSet()` (kekurangan jumlah soal hanya diisi materi umum lintas-instansi, bukan soal kementerian lain yang tidak relevan)
+* Memperbaiki `generateQuestionsWithGeminiAI()` di `app.js`: menghapus tool `google_search` yang memicu `429` quota grounding pada TWK/SKB, mempertajam prompt agar menyerupai karakter soal CAT BKN (TWK HOTS, TIU, TKP gradasi 5-4-3-2-1, SKB sesuai instansi), serta memvalidasi pola skor hasil AI secara ketat
+* Memperbarui precache PWA `sw.js` (`cat-bkn-v2.4.3`) agar `skb-data.js` tersedia offline
 
 ### v2.4.2 - Vercel Live SSCASN Timeline API
 * Menambahkan endpoint Vercel serverless `GET /api/timeline` (`api/timeline.js`) yang membaca langsung API resmi tahapan SSCASN BKN tanpa API key

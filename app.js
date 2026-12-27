@@ -1,5 +1,5 @@
 // ============================================================================
-// SIMULASI CAT BKN v2.4.2 — APPLICATION ENGINE (app.js)
+// SIMULASI CAT BKN v2.4.3 — APPLICATION ENGINE (app.js)
 // Repository: https://github.com/mykhrll/simulasi-cat-bkn
 // ============================================================================
 
@@ -137,56 +137,21 @@ async function callGeminiApiWithBackoff(payload, maxRetries = 3) {
 }
 
 // ============================================================================
-// 3. INSTITUTION PROFILES FOR SKB & ADDITIONAL TESTS
+// 3. INSTITUTION PROFILES FOR SKB & ADDITIONAL TESTS (loaded from skb-data.js)
 // ============================================================================
-const SKB_INSTANSI_PROFILES = {
-  KEMENKEU: {
-    name: 'Kementerian Keuangan (Kemenkeu)',
-    kisiKisi: 'UU Keuangan Negara (UU 17/2003), APBN, Perbendaharaan Negara (UU 1/2004), Perpajakan, Kepabeanan & Cukai, serta Ekonomi Makro.',
-    extraTests: 'SKB CAT BKN (50%) + Psikotes (25%) + Wawancara & Kesehatan/Kebugaran (25%).',
-    defaultWeight: '50'
-  },
-  MA_KEJAKSAAN: {
-    name: 'Mahkamah Agung & Kejaksaan RI',
-    kisiKisi: 'Hukum Pidana (KUHP Baru), Hukum Perdata, Hukum Acara Pidana/Perdata, Kekuasaan Kehakiman, Hukum Tata Negara, dan Kejaksaan.',
-    extraTests: 'SKB CAT BKN (50%) + Psikotes, Wawancara Panel & Pemeriksaan Kesehatan (50%).',
-    defaultWeight: '50'
-  },
-  KEMENKUM_IMIPAS: {
-    name: 'Kemenkum / Imigrasi & Pemasyarakatan',
-    kisiKisi: 'UU Keimigrasian (UU 6/2011), UU Pemasyarakatan (UU 22/2022), Hak Asasi Manusia, Pembentukan Peraturan Perundang-undangan & Tugas Petugas Lapas/Imigrasi.',
-    extraTests: 'SKB CAT BKN (50%) + Kesamaptaan Fisik (25%) + Pemeriksaan Kesehatan/PFK & Wawancara (25%).',
-    defaultWeight: '50'
-  },
-  KEMENDIKDASMEN: {
-    name: 'Kemendikdasmen & Kemdiktisaintek (Guru/Dosen)',
-    kisiKisi: 'Kompetensi Pedagogik, Teori Belajar, Asesmen & Evaluasi Pembelajaran, Kurikulum Nasional, Literasi-Numerasi & Etika Profesi Pendidik.',
-    extraTests: 'SKB CAT BKN (60%) + Praktik Mengajar / Microteaching & Wawancara (40%).',
-    defaultWeight: '60'
-  },
-  KEMENKES: {
-    name: 'Kementerian Kesehatan (Kemenkes)',
-    kisiKisi: 'UU Kesehatan (UU 17/2023), Sistem Kesehatan Nasional, Epidemiologi, Pencegahan & Pengendalian Penyakit, Keselamatan Pasien & Etika Medis.',
-    extraTests: 'SKB CAT BKN (60%) + Psikotes / Wawancara Teknis Kesehatan (40%).',
-    defaultWeight: '60'
-  },
-  KOMDIGI_BSSN: {
-    name: 'Komdigi / BSSN / Pranata Komputer',
-    kisiKisi: 'Arsitektur SPBE (Perpres 95/2018), Keamanan Informasi & Kriptografi, Jaringan Komputer, Basis Data Relasional, Rekayasa Perangkat Lunak & UU PDP.',
-    extraTests: 'SKB CAT BKN (60%) + Praktik Kerja Teknis IT / Psikotes (40%).',
-    defaultWeight: '60'
-  },
-  KEHUTANAN_SAR: {
-    name: 'Kementerian Kehutanan / KLH / Basarnas',
-    kisiKisi: 'Konservasi Sumber Daya Alam Hayati, Perlindungan Hutan (Polhut), Pengendalian Kebakaran Hutan (Manggala Agni), Lingkungan Hidup & Manajemen SAR.',
-    extraTests: 'SKB CAT BKN (50%) + Tes Kesamaptaan Jasmani & Kesehatan/PFK (50%).',
-    defaultWeight: '50'
-  },
+const SKB_INSTANSI_PROFILES = window.SKB_INSTANSI_PROFILES || {
   PEMDA_UMUM: {
     name: 'Pemerintah Daerah & Instansi Umum',
+    shortName: 'Pemda & Umum',
+    group: 'Umum & Pemerintah Daerah',
+    openingStatus: 'Latihan Umum',
+    officialUrl: 'https://sscasn.bkn.go.id/',
+    positions: 'Analis Kebijakan, Arsiparis, Pranata Komputer, Auditor, Tenaga Administrasi & Pelayanan Publik Pemda.',
     kisiKisi: 'Manajemen ASN (UU 20/2023) & Core Values BerAKHLAK, Pelayanan Publik (UU 25/2009), Pemerintahan Daerah (UU 23/2014), dan Kearsipan.',
-    extraTests: '100% SKB CAT BKN (Tanpa tes tambahan pada mayoritas formasi Pemerintah Daerah).',
-    defaultWeight: '100'
+    extraTests: 'Mayoritas Pemerintah Daerah menggunakan 100% SKB CAT BKN tanpa tes tambahan non-CAT.',
+    recommendedExtraTests: ['PSIKOTES', 'WAWANCARA'],
+    defaultWeight: '100',
+    legacyGroup: 'PEMDA_UMUM'
   }
 };
 
@@ -708,191 +673,8 @@ const BASE_QUESTION_BANK = [
   }
 ];
 
-// SKB CAT Sample Questions (Tagged per Instansi)
-const SKB_SAMPLE_QUESTIONS = [
-  {
-    id: 'skb-01', subtest: 'SKB', instansi: 'PEMDA_UMUM', topic: 'Manajemen ASN (UU No. 20 Tahun 2023)',
-    question: 'Berdasarkan Undang-Undang Nomor 20 Tahun 2023 tentang Aparatur Sipil Negara, nilai dasar ASN yang wajib dipegang teguh oleh seluruh pegawai ASN dalam menjalankan tugas pelayanan publik dirumuskan dalam akronim ....',
-    hint: 'Berorientasi Pelayanan, Akuntabel, Kompeten, Harmonis, Loyal, Adaptif, Kolaboratif.',
-    explanation: 'UU No. 20 Tahun 2023 menetapkan nilai dasar ASN BerAKHLAK (Berorientasi Pelayanan, Akuntabel, Kompeten, Harmonis, Loyal, Adaptif, dan Kolaboratif).',
-    options: [
-      { text: 'BerAKHLAK', score: 5 },
-      { text: 'ANEKA', score: 0 },
-      { text: 'PANCA PRASETYA', score: 0 },
-      { text: 'TRI DHARMA ASN', score: 0 },
-      { text: 'REFORMASI BIROKRASI', score: 0 }
-    ]
-  },
-  {
-    id: 'skb-02', subtest: 'SKB', instansi: 'PEMDA_UMUM', topic: 'Pelayanan Publik (UU No. 25 Tahun 2009)',
-    question: 'Menurut UU Nomor 25 Tahun 2009 tentang Pelayanan Publik, komponen standar pelayanan yang berkaitan dengan pengelolaan pelayanan di internal organisasi (di balik layar) disebut ....',
-    hint: 'Lawannya adalah Service Delivery.',
-    explanation: 'Komponen standar pelayanan publik terbagi menjadi Service Delivery (penyampaian layanan) dan Manufacturing (pengelolaan pelayanan internal).',
-    options: [
-      { text: 'Manufacturing', score: 5 },
-      { text: 'Outsourcing', score: 0 },
-      { text: 'Budgeting', score: 0 },
-      { text: 'Auditing', score: 0 },
-      { text: 'Monitoring', score: 0 }
-    ]
-  },
-  {
-    id: 'skb-03', subtest: 'SKB', instansi: 'KOMDIGI_BSSN', topic: 'Pranata Komputer — Keamanan Informasi',
-    question: 'Dalam penerapan Sistem Pemerintahan Berbasis Elektronik (SPBE), mekanisme kriptografi yang menggunakan kunci publik untuk mengenkripsi data dan kunci privat untuk mendekripsi data disebut ....',
-    hint: 'Menggunakan pasangan dua kunci berbeda.',
-    explanation: 'Kriptografi asimetris (public-key cryptography) seperti RSA dan ECC memakai kunci publik dan kunci privat.',
-    options: [
-      { text: 'Kriptografi Asimetris', score: 5 },
-      { text: 'Kriptografi Simetris', score: 0 },
-      { text: 'Hashing Satu Arah', score: 0 },
-      { text: 'Steganografi Citra', score: 0 },
-      { text: 'Tokenisasi Sesi', score: 0 }
-    ]
-  },
-  {
-    id: 'skb-04', subtest: 'SKB', instansi: 'KOMDIGI_BSSN', topic: 'Pranata Komputer — Basis Data Relasional',
-    question: 'Pada perancangan basis data relasional, proses normalisasi hingga bentuk normal ketiga (3NF) bertujuan utama untuk menghilangkan ketergantungan transitif sehingga mencegah terjadinya ....',
-    hint: 'Duplikasi data dan anomali operasi tabel.',
-    explanation: 'Normalisasi 3NF menghilangkan ketergantungan transitif untuk meminimalkan redundansi data serta mencegah anomali insert, update, dan delete.',
-    options: [
-      { text: 'Redundansi data serta anomali insert, update, dan delete', score: 5 },
-      { text: 'Keterlambatan koneksi jaringan antar server lokal', score: 0 },
-      { text: 'Penggunaan primary key pada tabel induk', score: 0 },
-      { text: 'Kebutuhan pencadangan otomatis harian pada pusat data', score: 0 },
-      { text: 'Enkripsi kolom kata sandi pengguna aplikasi', score: 0 }
-    ]
-  },
-  {
-    id: 'skb-05', subtest: 'SKB', instansi: 'MA_KEJAKSAAN', topic: 'Analis Hukum — Hierarki Peraturan (UU No. 12/2011)',
-    question: 'Berdasarkan Pasal 7 ayat (1) UU Nomor 12 Tahun 2011 tentang Pembentukan Peraturan Perundang-undangan, jenis peraturan yang berada tepat di bawah Undang-Undang / Perppu adalah ....',
-    hint: 'UUD 1945 -> Tap MPR -> UU/Perppu -> PP -> Perpres -> Perda.',
-    explanation: 'Sesuai Pasal 7 ayat (1) UU No. 12 Tahun 2011, peraturan tepat di bawah UU/Perppu adalah Peraturan Pemerintah (PP).',
-    options: [
-      { text: 'Peraturan Pemerintah (PP)', score: 5 },
-      { text: 'Peraturan Presiden (Perpres)', score: 0 },
-      { text: 'Peraturan Menteri (Permen)', score: 0 },
-      { text: 'Peraturan Daerah Provinsi (Perda Provinsi)', score: 0 },
-      { text: 'Ketetapan MPR (Tap MPR)', score: 0 }
-    ]
-  },
-  {
-    id: 'skb-06', subtest: 'SKB', instansi: 'KEMENKEU', topic: 'Keuangan Negara (UU No. 17 Tahun 2003)',
-    question: 'Dalam pengelolaan keuangan negara berdasarkan UU Nomor 17 Tahun 2003, prinsip yang mewajibkan seluruh penerimaan dan pengeluaran negara dicatat secara utuh tanpa kompensasi langsung disebut asas ....',
-    hint: 'Asas pencatatan bruto secara utuh dalam anggaran.',
-    explanation: 'Asas Universalitas mewajibkan setiap transaksi keuangan ditampilkan secara utuh dalam dokumen anggaran tanpa kompensasi langsung.',
-    options: [
-      { text: 'Asas Universalitas', score: 5 },
-      { text: 'Asas Tahunan', score: 0 },
-      { text: 'Asas Spesialitas', score: 0 },
-      { text: 'Asas Desentralisasi', score: 0 },
-      { text: 'Asas Kontinuitas', score: 0 }
-    ]
-  },
-  {
-    id: 'skb-07', subtest: 'SKB', instansi: 'KEMENKUM_IMIPAS', topic: 'Keimigrasian & Pemasyarakatan',
-    question: 'Dokumen perjalanan resmi yang dikeluarkan oleh pemerintah suatu negara kepada warga negaranya untuk melakukan perjalanan antarnegara disebut ....',
-    hint: 'Berbeda dengan visa yang diberikan oleh negara tujuan.',
-    explanation: 'Paspor adalah dokumen resmi identitas perjalanan internasional yang dikeluarkan negara asal kepada warga negaranya.',
-    options: [
-      { text: 'Paspor', score: 5 },
-      { text: 'Visa Kunjungan', score: 0 },
-      { text: 'Izin Tinggal Terbatas (ITAS)', score: 0 },
-      { text: 'Kartu Izin Tinggal Tetap (KITAP)', score: 0 },
-      { text: 'Surat Keterangan Catatan Kepolisian', score: 0 }
-    ]
-  },
-  {
-    id: 'skb-08', subtest: 'SKB', instansi: 'PEMDA_UMUM', topic: 'Kearsipan (UU No. 43 Tahun 2009)',
-    question: 'Berdasarkan UU Nomor 43 Tahun 2009 tentang Kearsipan, arsip yang frekuensi penggunaannya tinggi dan terus-menerus diperlukan dalam penyelenggaraan administrasi sehari-hari pada unit pengolah disebut ....',
-    hint: 'Masih aktif dipakai sehari-hari di unit kerja.',
-    explanation: 'Arsip aktif adalah arsip yang frekuensi penggunaannya tinggi dan terus-menerus digunakan dalam kegiatan administrasi sehari-hari.',
-    options: [
-      { text: 'Arsip Aktif', score: 5 },
-      { text: 'Arsip Inaktif', score: 0 },
-      { text: 'Arsip Statis', score: 0 },
-      { text: 'Arsip Terjaga', score: 0 },
-      { text: 'Arsip Duplikasi', score: 0 }
-    ]
-  },
-  {
-    id: 'skb-09', subtest: 'SKB', instansi: 'KEMENKEU', topic: 'Perbendaharaan Negara (UU No. 1/2004)',
-    question: 'Pejabat yang diberi kewenangan untuk mengambil keputusan dan/atau melakukan tindakan yang dapat mengakibatkan pengeluaran atas beban anggaran belanja negara pada satuan kerja disebut ....',
-    hint: 'Pejabat yang menandatangani kontrak pengadaan dan SPP pada satker.',
-    explanation: 'Berdasarkan UU No. 1 Tahun 2004, Pejabat Pembuat Komitmen (PPK) adalah pejabat yang melaksanakan kewenangan Pengguna Anggaran/Kuasa Pengguna Anggaran untuk mengambil keputusan yang mengakibatkan pengeluaran anggaran belanja negara.',
-    options: [
-      { text: 'Pejabat Pembuat Komitmen (PPK)', score: 5 },
-      { text: 'Bendahara Penerimaan', score: 0 },
-      { text: 'Pejabat Penandatangan Surat Perintah Membayar (PPSPM)', score: 0 },
-      { text: 'Kuasa Bendahara Umum Negara', score: 0 },
-      { text: 'Auditor Internal Inspektorat', score: 0 }
-    ]
-  },
-  {
-    id: 'skb-10', subtest: 'SKB', instansi: 'MA_KEJAKSAAN', topic: 'Hukum Acara & Kekuasaan Kehakiman',
-    question: 'Asas hukum acara pidana yang menyatakan bahwa setiap orang yang disangka, ditangkap, ditahan, dituntut, dan/atau dihadapkan di muka sidang pengadilan wajib dianggap tidak bersalah sampai ada putusan pengadilan yang berkekuatan hukum tetap disebut ....',
-    hint: 'Presumption of innocence.',
-    explanation: 'Asas Praduga Tak Bersalah (Presumption of Innocence) menjamin hak tersangka/terdakwa hingga adanya putusan pengadilan yang inkracht.',
-    options: [
-      { text: 'Asas Praduga Tak Bersalah (Presumption of Innocence)', score: 5 },
-      { text: 'Asas Ne Bis In Idem', score: 0 },
-      { text: 'Asas Legalitas (Nullum Delictum)', score: 0 },
-      { text: 'Asas Oportunitas', score: 0 },
-      { text: 'Asas In Dubio Pro Reo', score: 0 }
-    ]
-  },
-  {
-    id: 'skb-11', subtest: 'SKB', instansi: 'KEMENKUM_IMIPAS', topic: 'Pemasyarakatan (UU No. 22 Tahun 2022)',
-    question: 'Berdasarkan Undang-Undang Nomor 22 Tahun 2022 tentang Pemasyarakatan, sistem pemasyarakatan diselenggarakan dalam rangka membentuk Warga Binaan agar menjadi manusia seutuhnya, menyadari kesalahan, memperbaiki diri, dan tidak mengulangi tindak pidana melalui proses ....',
-    hint: 'Integrasi sosial kembali ke masyarakat.',
-    explanation: 'UU No. 22 Tahun 2022 menekankan tujuan reintegrasi sosial agar Warga Binaan dapat diterima kembali oleh lingkungan masyarakat dan hidup secara wajar.',
-    options: [
-      { text: 'Reintegrasi sosial', score: 5 },
-      { text: 'Retribusi pidana mutlak', score: 0 },
-      { text: 'Isolasi permanen', score: 0 },
-      { text: 'Ekstradisi lintas wilayah', score: 0 },
-      { text: 'Arbitrase administratif', score: 0 }
-    ]
-  },
-  {
-    id: 'skb-12', subtest: 'SKB', instansi: 'KEMENDIKDASMEN', topic: 'Pedagogik & Evaluasi Pembelajaran',
-    question: 'Asesmen yang dilakukan oleh pendidik selama proses pembelajaran berlangsung untuk memantau perkembangan belajar peserta didik dan memberikan umpan balik perbaikan secara langsung disebut ....',
-    hint: 'Assessment for learning / selama proses belajar.',
-    explanation: 'Asesmen formatif dilakukan selama proses pembelajaran untuk memperbaiki strategi mengajar dan membantu siswa memahami materi sebelum evaluasi akhir.',
-    options: [
-      { text: 'Asesmen Formatif', score: 5 },
-      { text: 'Asesmen Sumatif', score: 0 },
-      { text: 'Asesmen Penempatan', score: 0 },
-      { text: 'Asesmen Sertifikasi', score: 0 },
-      { text: 'Asesmen Akreditasi', score: 0 }
-    ]
-  },
-  {
-    id: 'skb-13', subtest: 'SKB', instansi: 'KEMENKES', topic: 'Kesehatan Masyarakat & Epidemiologi',
-    question: 'Upaya pencegahan penyakit yang dilakukan pada fase sebelum seseorang terpapar agen penyakit melalui imunisasi, promosi kesehatan, dan perbaikan sanitasi lingkungan termasuk dalam tingkat pencegahan ....',
-    hint: 'Dilakukan sebelum orang sakit atau terpapar.',
-    explanation: 'Pencegahan primer (primary prevention) bertujuan mencegah timbulnya penyakit pada individu yang masih sehat melalui promosi kesehatan dan perlindungan spesifik seperti imunisasi.',
-    options: [
-      { text: 'Pencegahan Primer (Primary Prevention)', score: 5 },
-      { text: 'Pencegahan Sekunder (Secondary Prevention)', score: 0 },
-      { text: 'Pencegahan Tersier (Tertiary Prevention)', score: 0 },
-      { text: 'Rehabilitasi Medik Lanjutan', score: 0 },
-      { text: 'Surveilans Kematian Maternal', score: 0 }
-    ]
-  },
-  {
-    id: 'skb-14', subtest: 'SKB', instansi: 'KEHUTANAN_SAR', topic: 'Konservasi & Perlindungan Hutan',
-    question: 'Kawasan suaka alam yang memiliki kekhasan tumbuhan, satwa, dan ekosistemnya atau ekosistem tertentu yang perlu dilindungi dan perkembangannya berlangsung secara alami disebut ....',
-    hint: 'Kawasan perlindungan ketat bagi flora/fauna khas yang berkembang alami.',
-    explanation: 'Cagar Alam adalah kawasan suaka alam yang karena keadaan alamnya mempunyai kekhasan tumbuhan, satwa, dan ekosistemnya yang perlu dilindungi dan perkembangannya berlangsung secara alami.',
-    options: [
-      { text: 'Cagar Alam', score: 5 },
-      { text: 'Taman Wisata Alam', score: 0 },
-      { text: 'Hutan Produksi Terbatas', score: 0 },
-      { text: 'Taman Hutan Raya', score: 0 },
-      { text: 'Hutan Lindung Gambut', score: 0 }
-    ]
-  }
-];
+// SKB CAT Sample Questions (Loaded from skb-data.js for 23 active CPNS 2026 institutions + Umum)
+const SKB_SAMPLE_QUESTIONS = Array.isArray(window.SKB_INSTANSI_QUESTIONS) ? window.SKB_INSTANSI_QUESTIONS : [];
 
 const BERKAS_ITEMS_DATA = [
   { id: 'b1', title: 'Scan KTP Elektronik (e-KTP) Asli', desc: 'Format JPG/JPEG maksimal 200 KB, pastikan data sinkron Dukcapil.' },
@@ -1647,20 +1429,33 @@ function requestFinishExam() {
 // 9. GEMINI AI QUESTION GENERATOR & FINALIZE / RESULTS / HISTORY
 // ============================================================================
 async function generateQuestionsWithGeminiAI(subtest, count, topicHint, instansiKey = '') {
-  const batchSize = Math.min(12, Math.max(1, count));
+  const batchSize = Math.min(10, Math.max(1, count));
   const instansiObj = instansiKey && SKB_INSTANSI_PROFILES[instansiKey] ? SKB_INSTANSI_PROFILES[instansiKey] : null;
+
+  let styleGuidance = '';
+  if (subtest === 'TWK') {
+    styleGuidance = 'Gaya soal menyerupai TWK CAT BKN terbaru: fokus pada studi kasus penalaran (HOTS), bukan sekadar hafalan tanggal/pasal. Cakup Nasionalisme, Integritas, Bela Negara, Pilar Negara (Pancasila, UUD 1945, NKRI, Bhinneka Tunggal Ika), atau Bahasa Indonesia (kalimat efektif/EYD).';
+  } else if (subtest === 'TIU') {
+    styleGuidance = 'Gaya soal menyerupai TIU CAT BKN terbaru: analogi kalimat, silogisme, penalaran analitis (urutan/jadwal/posisi), deret angka berpola, aritmetika sosial/perbandingan kuantitatif. Pastikan perhitungan matematis benar dan tidak ambigu.';
+  } else if (subtest === 'TKP') {
+    styleGuidance = 'Gaya soal menyerupai TKP CAT BKN terbaru (BerAKHLAK): skenario pelayanan publik, jejaring kerja, sosial budaya, TIK, profesionalisme, atau anti-radikalisme. Semua 5 opsi harus tampak wajar/positif agar menantang dengan gradasi perilaku yang logis.';
+  } else {
+    styleGuidance = 'Gaya soal menyerupai SKB CAT BKN resmi: menguji regulasi aktual, konsep teknis, dan studi kasus kerja nyata sesuai jabatan pada instansi tersebut.';
+  }
+
   const contextDesc = instansiObj
-    ? `Subtes: SKB CAT BKN khusus instansi "${instansiObj.name}". Kisi-kisi wajib: ${instansiObj.kisiKisi}.`
+    ? `Subtes: SKB CAT BKN khusus instansi "${instansiObj.name}". Rumpun posisi: ${instansiObj.positions || 'Formasi instansi terkait'}. Kisi-kisi wajib: ${instansiObj.kisiKisi}.`
     : `Subtes: ${subtest} CPNS BKN Indonesia.${topicHint ? ` Fokus topik: ${topicHint}.` : ''}`;
 
   const scoringRule = subtest === 'TKP'
-    ? 'Setiap soal WAJIB memiliki 5 opsi jawaban dengan skor gradasi unik: satu opsi skor 5, satu skor 4, satu skor 3, satu skor 2, dan satu skor 1.'
-    : 'Setiap soal WAJIB memiliki 5 opsi jawaban: tepat satu opsi benar bernilai skor 5 dan empat opsi pengecoh bernilai skor 0.';
+    ? 'Setiap soal WAJIB memiliki 5 opsi jawaban dengan skor gradasi unik: tepat satu skor 5, satu skor 4, satu skor 3, satu skor 2, dan satu skor 1.'
+    : 'Setiap soal WAJIB memiliki 5 opsi jawaban: tepat satu opsi benar bernilai skor 5 dan empat opsi pengecoh yang masuk akal bernilai skor 0.';
 
-  const prompt = `Buatkan ${batchSize} soal latihan HOTS asli standar seleksi CPNS BKN terbaru dalam Bahasa Indonesia.
+  const prompt = `Buatkan ${batchSize} soal latihan HOTS berkualitas tinggi yang menyerupai standar & karakter soal seleksi CAT CPNS BKN dalam Bahasa Indonesia (soal latihan baru, bukan bocoran).
 ${contextDesc}
+${styleGuidance}
 ${scoringRule}
-Pastikan pertanyaan kontekstual, akurat, tidak mengulang soal klise, serta sertakan petunjuk (hint) singkat dan pembahasan lengkap.`;
+Sertakan petunjuk (hint) singkat dan pembahasan lengkap yang merujuk pada alasan/regulasi yang benar.`;
 
   const payload = {
     contents: [{ parts: [{ text: prompt }] }],
@@ -1693,37 +1488,43 @@ Pastikan pertanyaan kontekstual, akurat, tidak mengulang soal klise, serta serta
     }
   };
 
-  if (subtest === 'TWK' || subtest === 'SKB') {
-    payload.tools = [{ google_search: {} }];
-  }
-
+  // NOTE: Search grounding tool (google_search) sengaja tidak diaktifkan di sini
+  // agar tidak gagal 429 pada quota grounding akun Gemini.
   const raw = await callGeminiApiWithBackoff(payload, 2);
-  const text = raw?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const text = raw?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
   if (!text) throw new Error('Respons AI kosong');
-  const parsed = JSON.parse(text);
+  const parsed = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '').trim());
   if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('Format soal AI tidak valid');
 
-  return parsed.map((item, idx) => {
-    const cleanOpts = Array.isArray(item.options) && item.options.length >= 5
-      ? item.options.slice(0, 5).map(o => ({ text: String(o.text || ''), score: Number(o.score) || 0 }))
-      : [
-          { text: 'Opsi A', score: 5 },
-          { text: 'Opsi B', score: 0 },
-          { text: 'Opsi C', score: 0 },
-          { text: 'Opsi D', score: 0 },
-          { text: 'Opsi E', score: 0 }
-        ];
-    return {
+  const validQuestions = [];
+  parsed.forEach((item, idx) => {
+    if (!item || !String(item.question || '').trim() || !Array.isArray(item.options) || item.options.length < 5) return;
+    const cleanOpts = item.options.slice(0, 5).map(o => ({
+      text: String(o?.text || '').trim(),
+      score: Number(o?.score) || 0
+    }));
+    if (cleanOpts.some(o => !o.text)) return;
+
+    const scores = cleanOpts.map(o => o.score).sort((a, b) => b - a);
+    const isValidScorePattern = subtest === 'TKP'
+      ? scores.join(',') === '5,4,3,2,1'
+      : scores.join(',') === '5,0,0,0,0';
+    if (!isValidScorePattern) return;
+
+    validQuestions.push({
       id: `ai-${subtest.toLowerCase()}-${Date.now()}-${idx}-${randInt(100, 999)}`,
       subtest,
       instansi: instansiKey || undefined,
-      topic: String(item.topic || 'Umum'),
-      question: String(item.question || ''),
-      hint: String(item.hint || 'Analisis kata kunci pada soal sesuai prinsip ASN.'),
-      explanation: String(item.explanation || 'Sesuai kisi-kisi resmi BKN.'),
+      topic: String(item.topic || 'Umum').trim(),
+      question: String(item.question).trim(),
+      hint: String(item.hint || 'Analisis kata kunci pada soal sesuai prinsip ASN.').trim(),
+      explanation: String(item.explanation || 'Sesuai kisi-kisi resmi BKN.').trim(),
       options: shuffleArray(cleanOpts)
-    };
+    });
   });
+
+  if (validQuestions.length === 0) throw new Error('Tidak ada soal AI valid sesuai format skor BKN');
+  return validQuestions;
 }
 
 function finalizeExamSession() {
@@ -2556,6 +2357,116 @@ async function refreshOfficialTimeline(isSilentAuto = false) {
   }
 }
 
+function getSkbPoolStatsForInstansi(instansiKey) {
+  const profile = SKB_INSTANSI_PROFILES[instansiKey] || SKB_INSTANSI_PROFILES.PEMDA_UMUM;
+  const curatedCount = SKB_SAMPLE_QUESTIONS.filter(q => q.instansi === instansiKey).length;
+  const customMatchedCount = customQuestions.filter(q =>
+    q.subtest === 'SKB' && (q.instansi === instansiKey || (profile.legacyGroup && q.instansi === profile.legacyGroup))
+  ).length;
+  const generalCount = SKB_SAMPLE_QUESTIONS.filter(q => q.instansi === 'PEMDA_UMUM').length;
+  return { curatedCount, customMatchedCount, generalCount };
+}
+
+function populateSkbInstansiSelect() {
+  const selectEl = document.getElementById('skb-instansi-select');
+  if (!selectEl) return;
+
+  const previousVal = selectEl.value;
+  const grouped = new Map();
+  Object.entries(SKB_INSTANSI_PROFILES).forEach(([key, profile]) => {
+    const groupName = profile.group || 'Lainnya';
+    if (!grouped.has(groupName)) grouped.set(groupName, []);
+    grouped.get(groupName).push({ key, profile });
+  });
+
+  selectEl.innerHTML = '';
+  grouped.forEach((items, groupName) => {
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = groupName;
+    items.forEach(({ key, profile }) => {
+      const opt = document.createElement('option');
+      opt.value = key;
+      const badge = profile.openingStatus === 'CPNS 2026' ? '• Dibuka 2026' : '• Umum';
+      opt.textContent = `${profile.name} (${badge})`;
+      optgroup.appendChild(opt);
+    });
+    selectEl.appendChild(optgroup);
+  });
+
+  if (previousVal && SKB_INSTANSI_PROFILES[previousVal]) {
+    selectEl.value = previousVal;
+  } else if (SKB_INSTANSI_PROFILES.KEMENKEU) {
+    selectEl.value = 'KEMENKEU';
+  }
+}
+
+function selectSkbInstansi(instansiKey, scrollToDetail = true) {
+  const selectEl = document.getElementById('skb-instansi-select');
+  if (!selectEl || !SKB_INSTANSI_PROFILES[instansiKey]) return;
+  selectEl.value = instansiKey;
+  onSkbInstansiChanged();
+  renderSkbInstansiCatalog();
+  if (scrollToDetail) {
+    document.getElementById('skb-instansi-detail-box')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+function quickStartSkbInstansi(instansiKey) {
+  selectSkbInstansi(instansiKey, false);
+  startSkbPracticeSession(false);
+}
+
+function renderSkbInstansiCatalog() {
+  const grid = document.getElementById('skb-catalog-grid');
+  if (!grid) return;
+
+  const query = (document.getElementById('skb-catalog-search')?.value || '').trim().toLowerCase();
+  const activeKey = document.getElementById('skb-instansi-select')?.value || '';
+
+  const entries = Object.entries(SKB_INSTANSI_PROFILES).filter(([, p]) => {
+    if (!query) return true;
+    const hay = `${p.name} ${p.shortName || ''} ${p.group || ''} ${p.positions || ''} ${p.kisiKisi || ''} ${p.extraTests || ''}`.toLowerCase();
+    return hay.includes(query);
+  });
+
+  if (entries.length === 0) {
+    grid.innerHTML = '<div class="col-span-full p-4 rounded-xl bg-white border border-slate-200 text-center text-xs text-slate-500">Tidak ada instansi yang cocok dengan kata kunci pencarian.</div>';
+    return;
+  }
+
+  grid.innerHTML = entries.map(([key, p]) => {
+    const isActive = key === activeKey;
+    const isOpening = p.openingStatus === 'CPNS 2026';
+    const stats = getSkbPoolStatsForInstansi(key);
+    const totalSpecial = stats.curatedCount + stats.customMatchedCount;
+    return `
+      <div class="p-3 rounded-xl bg-white border ${isActive ? 'border-purple-600 ring-2 ring-purple-200' : 'border-slate-200'} flex flex-col justify-between gap-2 text-xs">
+        <div class="space-y-1">
+          <div class="flex items-start justify-between gap-1.5">
+            <strong class="text-slate-900 leading-snug">${escapeHtml(p.shortName || p.name)}</strong>
+            <span class="px-1.5 py-0.5 rounded shrink-0 text-[9px] font-extrabold ${isOpening ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}">
+              ${isOpening ? 'CPNS 2026' : 'UMUM'}
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 font-semibold">${escapeHtml(p.group || '')} • ${totalSpecial} soal khusus</p>
+          <p class="text-[11px] text-slate-600 line-clamp-2">${escapeHtml(p.positions || p.kisiKisi)}</p>
+        </div>
+        <div class="flex items-center gap-1.5 pt-1">
+          <button type="button" onclick="selectSkbInstansi('${escapeHtml(key)}')"
+            class="flex-1 py-1.5 px-2 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-900 font-bold text-[11px] transition">
+            Lihat Tes
+          </button>
+          <button type="button" onclick="quickStartSkbInstansi('${escapeHtml(key)}')"
+            class="flex-1 py-1.5 px-2 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] transition">
+            Simulasi
+          </button>
+          ${p.officialUrl ? `<a href="${escapeHtml(p.officialUrl)}" target="_blank" rel="noopener noreferrer" title="Pengumuman Resmi" class="py-1.5 px-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-[11px]">🔗</a>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 function onSkbInstansiChanged() {
   const selectEl = document.getElementById('skb-instansi-select');
   const detailBox = document.getElementById('skb-instansi-detail-box');
@@ -2563,14 +2474,38 @@ function onSkbInstansiChanged() {
 
   const key = selectEl.value || 'KEMENKEU';
   const profile = SKB_INSTANSI_PROFILES[key] || SKB_INSTANSI_PROFILES.PEMDA_UMUM;
+  const stats = getSkbPoolStatsForInstansi(key);
+  const isOpening = profile.openingStatus === 'CPNS 2026';
+
+  const testLabels = {
+    PSIKOTES: { label: '🧠 Latih Psikotes', cls: 'bg-indigo-100 hover:bg-indigo-200 text-indigo-900' },
+    WAWANCARA: { label: '🎤 Latih Wawancara AI', cls: 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900' },
+    KESAMAPTAAN: { label: '🏃 Hitung Kesamaptaan', cls: 'bg-amber-100 hover:bg-amber-200 text-amber-950' }
+  };
+  const extraButtonsHtml = (profile.recommendedExtraTests || ['PSIKOTES', 'WAWANCARA'])
+    .filter(t => testLabels[t])
+    .map(t => `<button type="button" onclick="openExtraTestModal('${t}')" class="px-2.5 py-1 rounded-lg ${testLabels[t].cls} text-[11px] font-bold transition">${testLabels[t].label}</button>`)
+    .join('');
 
   detailBox.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <strong class="text-purple-950 text-xs sm:text-sm">🏛️ ${escapeHtml(profile.name)}</strong>
-      <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-extrabold">Kisi-Kisi Khusus Instansi</span>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <strong class="text-purple-950 text-xs sm:text-sm">🏛️ ${escapeHtml(profile.name)}</strong>
+        <span class="px-2 py-0.5 rounded ${isOpening ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'} text-[10px] font-extrabold">
+          ${isOpening ? 'Membuka CPNS 2026' : 'Latihan Umum'}
+        </span>
+      </div>
+      <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-extrabold">
+        Bank Khusus: ${stats.curatedCount} Kurasi + ${stats.customMatchedCount} AI/Kustom
+      </span>
     </div>
-    <p class="leading-relaxed"><strong>Materi SKB CAT:</strong> ${escapeHtml(profile.kisiKisi)}</p>
-    <p class="leading-relaxed text-slate-600"><strong>Komposisi SKB &amp; Tes Tambahan:</strong> ${escapeHtml(profile.extraTests)}</p>
+    ${profile.positions ? `<p class="leading-relaxed"><strong>Rumpun Posisi / Formasi Umum:</strong> ${escapeHtml(profile.positions)}</p>` : ''}
+    <p class="leading-relaxed"><strong>Materi &amp; Kisi-Kisi SKB CAT:</strong> ${escapeHtml(profile.kisiKisi)}</p>
+    <p class="leading-relaxed text-slate-600"><strong>Tahapan Tes &amp; Non-CAT:</strong> ${escapeHtml(profile.extraTests)}</p>
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-purple-100">
+      <div class="flex flex-wrap items-center gap-1.5">${extraButtonsHtml}</div>
+      ${profile.officialUrl ? `<a href="${escapeHtml(profile.officialUrl)}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-extrabold text-[#1D4ED8] hover:underline">🔗 Pengumuman Resmi Instansi</a>` : ''}
+    </div>
   `;
 
   const calcWeightEl = document.getElementById('calc-skb-weight');
@@ -2578,13 +2513,41 @@ function onSkbInstansiChanged() {
     calcWeightEl.value = profile.defaultWeight;
     calculateFinalCpnsScore();
   }
+  renderSkbInstansiCatalog();
 }
 
 function buildSkbInstansiQuestionSet(instansiKey, count, priorityAiQuestions = []) {
-  const allSkb = [...SKB_SAMPLE_QUESTIONS, ...customQuestions.filter(q => q.subtest === 'SKB')];
-  const matched = allSkb.filter(q => q.instansi === instansiKey);
-  const general = allSkb.filter(q => q.instansi !== instansiKey);
-  const combinedPool = [...priorityAiQuestions, ...shuffleArray(matched), ...shuffleArray(general)];
+  const profile = SKB_INSTANSI_PROFILES[instansiKey] || SKB_INSTANSI_PROFILES.PEMDA_UMUM;
+  const curatedExact = SKB_SAMPLE_QUESTIONS.filter(q => q.instansi === instansiKey);
+  const customExact = customQuestions.filter(q => q.subtest === 'SKB' && q.instansi === instansiKey);
+  const customLegacy = profile.legacyGroup && profile.legacyGroup !== instansiKey
+    ? customQuestions.filter(q => q.subtest === 'SKB' && q.instansi === profile.legacyGroup)
+    : [];
+  // Isi kekurangan jumlah soal hanya dengan materi umum lintas-instansi (BerAKHLAK/Pelayanan Publik/Kearsipan),
+  // bukan mencampur soal kementerian lain yang tidak relevan.
+  const generalAsn = instansiKey === 'PEMDA_UMUM'
+    ? []
+    : SKB_SAMPLE_QUESTIONS.filter(q => q.instansi === 'PEMDA_UMUM');
+
+  const seenIds = new Set();
+  const pushUnique = (target, list) => {
+    list.forEach(q => {
+      if (!q || seenIds.has(q.id)) return;
+      seenIds.add(q.id);
+      target.push(q);
+    });
+  };
+
+  const combinedPool = [];
+  pushUnique(combinedPool, priorityAiQuestions);
+  pushUnique(combinedPool, shuffleArray(customExact));
+  pushUnique(combinedPool, shuffleArray(curatedExact));
+  pushUnique(combinedPool, shuffleArray(customLegacy));
+  pushUnique(combinedPool, shuffleArray(generalAsn));
+
+  if (combinedPool.length === 0) {
+    pushUnique(combinedPool, SKB_SAMPLE_QUESTIONS);
+  }
 
   const result = [];
   for (let i = 0; i < count; i++) {
@@ -2612,6 +2575,7 @@ async function startSkbPracticeSession(forceNewAi = false) {
   } catch (e) { cachedDailySkb = {}; }
 
   let aiSkbQuestions = Array.isArray(cachedDailySkb[cacheKey]) ? cachedDailySkb[cacheKey] : [];
+  let aiStatus = aiSkbQuestions.length > 0 ? 'cached' : 'none';
 
   if (forceNewAi || aiSkbQuestions.length === 0) {
     const btnStart = document.getElementById('btn-start-skb-instansi');
@@ -2623,16 +2587,18 @@ async function startSkbPracticeSession(forceNewAi = false) {
     }
 
     try {
-      const freshAi = await generateQuestionsWithGeminiAI('SKB', Math.min(10, count), '', instansiKey);
+      const freshAi = await generateQuestionsWithGeminiAI('SKB', Math.min(8, count), '', instansiKey);
       if (freshAi.length > 0) {
         aiSkbQuestions = freshAi;
+        aiStatus = 'fresh';
         cachedDailySkb[cacheKey] = aiSkbQuestions;
         safeStorage.setItem(STORAGE_KEYS.SKB_DAILY_CACHE, JSON.stringify(cachedDailySkb));
         customQuestions = [...aiSkbQuestions, ...customQuestions];
         safeStorage.setItem(STORAGE_KEYS.CUSTOM_QUESTIONS, JSON.stringify(customQuestions));
+        onSkbInstansiChanged();
       }
     } catch (e) {
-      // Fallback to curated pool seamlessly
+      aiStatus = 'fallback';
     } finally {
       if (btnStart) btnStart.disabled = false;
       if (btnAi) {
@@ -2645,7 +2611,14 @@ async function startSkbPracticeSession(forceNewAi = false) {
   const qs = buildSkbInstansiQuestionSet(instansiKey, count, aiSkbQuestions);
   const durationSec = Math.max(10 * 60, Math.round(count * 0.9 * 60));
   launchNewSession('skb_practice', `SKB CAT — ${profile.name} (${count} Soal)`, qs, durationSec);
-  showToast(`Simulasi SKB CAT (${profile.name}) dimulai!`, 'success');
+
+  if (aiStatus === 'fresh') {
+    showToast(`Simulasi SKB ${profile.shortName || profile.name} dimulai (${aiSkbQuestions.length} soal AI baru + bank kurasi instansi)!`, 'success');
+  } else if (aiStatus === 'fallback') {
+    showToast(`AI sedang sibuk/offline — simulasi SKB ${profile.shortName || profile.name} memakai bank kurasi khusus instansi.`, 'warning');
+  } else {
+    showToast(`Simulasi SKB CAT (${profile.shortName || profile.name}) dimulai!`, 'success');
+  }
 }
 
 async function analyzeExamResultWithAI() {
@@ -3414,6 +3387,7 @@ function initApp() {
   renderBankTable();
   renderHistoryList();
   renderNewsAndTimeline();
+  populateSkbInstansiSelect();
   onSkbInstansiChanged();
   updateExtraTestBadge();
   renderBerkasChecklist();
