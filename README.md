@@ -1,6 +1,9 @@
 # 🏛️ SIMULASI CAT BKN — Platform Latihan & Simulasi SKD & SKB CPNS
 
-![Version](https://img.shields.io/badge/Version-2.4.0%20Final%20Release-0F2C59?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-2.4.1-0F2C59?style=for-the-badge)
+│   ├── env.example.js      # Template konfigurasi environment untuk penggunaan lokal
+│   ├── sw.js               # Service worker PWA
+│   └── workers/proxy.js    # Cloudflare Worker Gemini API proxy
 ![Format](https://img.shields.io/badge/Standar%20BKN-110%20Soal%20%7C%20100%20Menit-1D4ED8?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/Platform-Mobile%20%26%20Desktop%20PWA-16A34A?style=for-the-badge)
 ![AI Powered](https://img.shields.io/badge/Gemini%20AI-Live%20News%20%26%20SKB%20Instansi-F59E0B?style=for-the-badge)
@@ -20,6 +23,11 @@ simulasi-cat-bkn/
 ├── app.js              # Logika aplikasi (Timer, Bank Soal, Generator AI, Kalkulator)
 ├── env.js              # Konfigurasi environment API Key Gemini
 ├── env.example.js      # Template konfigurasi environment untuk penggunaan lokal
+├── sw.js               # Service worker PWA
+├── workers/
+│   ├── proxy.js        # Cloudflare Worker Gemini API proxy
+│   ├── wrangler.jsonc  # Konfigurasi deploy Wrangler
+│   └── wrangler.toml   # Konfigurasi kompatibilitas Wrangler
 ├── .gitignore          # Daftar pengecualian file sistem operasi & editor
 └── README.md           # Dokumentasi lengkap fitur & panduan deploy
 ```
@@ -50,7 +58,7 @@ simulasi-cat-bkn/
    * Riwayat sesi tersimpan lokal (bisa hapus per sesi)
 
 6. **Manajer Bank Soal:**
-   * Tambah soal manual, import/export JSON
+   * Tambah soal manual, ekspor JSON
    * Soal kustom TWK, TIU, TKP, SKB
 
 ---
@@ -67,11 +75,17 @@ simulasi-cat-bkn/
 
 ## 🔐 Keamanan API Key
 
-**REKOMENDASI:** untuk produksi, gunakan API Key pribadi Anda:
+Frontend GitHub Pages mengirim request AI ke Cloudflare Worker melalui `API_PROXY_URL`.
+Simpan `GEMINI_API_KEY` sebagai Worker secret; jangan isi key ke `env.js`, frontend,
+repository, atau `localStorage`. URL Worker bukan secret dan boleh berada di `env.js`.
 
-1. Daftar di https://aistudio.google.com/app/apikey
-2. Isi `GEMINI_API_KEY` di file `env.js`
-3. Atau gunakan proxy serverless (Cloudflare Workers / Vercel)
+Deploy Worker dari folder `workers` dengan `npx wrangler secret put GEMINI_API_KEY`
+dan `npx wrangler deploy`. Pastikan `env.js` menunjuk ke URL Worker yang benar.
+Rate limiting saat ini bersifat best-effort per instance Worker; gunakan Cloudflare
+Rate Limiting rules untuk batas yang lebih konsisten.
+
+Jika proxy tidak tersedia, generator soal lokal tetap berjalan. Key yang pernah
+terpublikasi di riwayat Git harus dicabut dan diganti.
 
 **Tanpa API Key:** aplikasi tetap berjalan dengan generator soal lokal.
 
@@ -87,6 +101,11 @@ simulasi-cat-bkn/
 ---
 
 ## 📝 Changelog
+
+### v2.4.1 - Timeline SSCASN & Secure Proxy
+* Sinkronisasi fallback timeline dengan jadwal resmi portal SSCASN BKN per 27 Desember 2026
+* Gemini API melalui Cloudflare Worker dengan batas ukuran payload dan CORS exact-origin
+* Fallback generator lokal tetap tersedia
 
 ### v2.4.0 - Final Release
 * Arsitektur bersih: `index.html` + `app.js` terpisah

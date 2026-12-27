@@ -1,0 +1,5 @@
+{
+  "name": "simulasi-cat-proxy",
+  "compatibility_date": "2026-12-17",
+  "main": "proxy.js"
+}

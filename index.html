@@ -77,7 +77,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="font-extrabold text-sm sm:text-base tracking-tight text-white">SIMULASI CAT BKN</span>
-              <span class="px-1.5 py-0.5 rounded bg-blue-800 text-amber-300 text-[10px] font-extrabold">v2.4 Final</span>
+              <span class="px-1.5 py-0.5 rounded bg-blue-800 text-amber-300 text-[10px] font-extrabold">v2.4.1</span>
             </div>
             <p class="text-[10px] sm:text-xs text-blue-200 leading-tight">Platform Latihan SKD, SKB &amp; Tes Tambahan CPNS</p>
           </div>
@@ -1040,7 +1040,7 @@
   <!-- ========================================================= -->
   <footer class="bg-white border-t border-slate-200 py-4 px-4 text-center text-xs text-slate-500 mt-8">
     <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-      <span><strong>SIMULASI CAT BKN v2.4 Final</strong> — Platform Latihan Mandiri SKD &amp; SKB CPNS</span>
+      <span><strong>SIMULASI CAT BKN v2.4.1</strong> — Platform Latihan Mandiri SKD &amp; SKB CPNS</span>
       <div class="flex items-center gap-3">
         <button type="button" onclick="openModal('modal-webapp')" class="text-[#0F2C59] font-bold hover:underline">Cookies &amp; Izin Web App</button>
         <a href="https://sscasn.bkn.go.id/" target="_blank" rel="noopener noreferrer" class="text-[#0F2C59] font-bold hover:underline">Portal SSCASN BKN</a>
@@ -1285,8 +1285,7 @@
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function() {
         navigator.serviceWorker.register('./sw.js')
-          .then(function(reg) { console.log('SW registered:', reg.scope); })
-          .catch(function(err) { console.log('SW failed:', err); });
+          .catch(function(err) { console.error('Service worker registration failed:', err); });
       });
     }
   </script>

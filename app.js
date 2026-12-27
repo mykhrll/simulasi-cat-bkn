@@ -1,5 +1,5 @@
 // ============================================================================
-// SIMULASI CAT BKN v2.4 FINAL — APPLICATION ENGINE (app.js)
+// SIMULASI CAT BKN v2.4.1 — APPLICATION ENGINE (app.js)
 // Repository: https://github.com/mykhrll/simulasi-cat-bkn
 // ============================================================================
 
@@ -31,9 +31,7 @@ const safeStorage = {
   }
 };
 
-// SECURITY NOTICE: API key removed for security reasons
-// Users must configure their own API key in env.js or provide via UI
-// See env.example.js for template configuration
+// Gemini requests use the configured backend proxy; never place secrets here.
 
 function getActiveGeminiApiKey() {
   // Priority 1: User saved API key in localStorage
@@ -58,43 +56,82 @@ const STORAGE_KEYS = {
   COOKIE_PREFS: 'cat_bkn_cookie_prefs_v1',
   USER_API_KEY: 'cat_bkn_user_gemini_api_key_v1',
   BERKAS_CHECKLIST: 'cat_bkn_berkas_checklist_v1',
-  LIVE_NEWS_CACHE: 'cat_bkn_live_news_cache_v1',
+  LIVE_NEWS_CACHE: 'cat_bkn_live_news_cache_v2',
   SKB_DAILY_CACHE: 'cat_bkn_skb_daily_cache_v1',
   EXTRA_TEST_SCORE: 'cat_bkn_extra_test_score_v1'
 };
 
 // ============================================================================
-// 2. GEMINI API CLIENT WITH EXPONENTIAL BACKOFF & GOOGLE SEARCH GROUNDING
+// 2. GEMINI API CLIENT - SECURE PROXY MODE
 // ============================================================================
+
+// API Proxy configuration - set to empty to use direct API (requires key)
+// Recommended: Use Cloudflare Workers proxy with secret API key
+const API_PROXY_URL = window.ENV?.API_PROXY_URL || '';
+
+/**
+ * Secure Gemini API client using proxy or fallback
+ * @param {Object} payload - The Gemini API request payload
+ * @param {number} maxRetries - Maximum retry attempts
+ * @returns {Promise<Object>} - Parsed JSON response
+ */
 async function callGeminiApiWithBackoff(payload, maxRetries = 3) {
-  const apiKey = getActiveGeminiApiKey();
-  if (!apiKey) throw new Error('API Key tidak tersedia');
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const requestTimeoutMs = Number(window.ENV?.REQUEST_TIMEOUT_MS) || 15000;
+
+  // Determine API endpoint
+  let apiUrl;
+  let useProxy = false;
+
+  if (API_PROXY_URL) {
+    // Use Cloudflare Worker proxy (recommended for GitHub Pages)
+    useProxy = true;
+    apiUrl = API_PROXY_URL;
+  } else {
+    // Fallback to direct API (requires user-configured API key)
+    const apiKey = getActiveGeminiApiKey();
+    if (!apiKey) {
+      throw new Error('API Key tidak tersedia. Setup env.js atau gunakan proxy.');
+    }
+    apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+  }
 
   let delay = 1000;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), requestTimeoutMs);
     try {
       const response = await fetch(apiUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        headers: {
+          'Content-Type': 'application/json',
+          ...(useProxy ? {} : { 'x-goog-api-key': '' }) // Proxy handles key internally
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal
       });
+
       if (!response.ok) {
+        const errorBody = await response.text();
         if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
           await new Promise(res => setTimeout(res, delay));
           delay *= 2;
           continue;
         }
-        throw new Error(`HTTP ${response.status}`);
+        throw new Error(`HTTP ${response.status}: ${errorBody}`);
       }
       return await response.json();
     } catch (err) {
+      if (err.name === 'AbortError') {
+        throw new Error(`Request API melewati batas waktu ${requestTimeoutMs} ms`);
+      }
       if (attempt < maxRetries) {
         await new Promise(res => setTimeout(res, delay));
         delay *= 2;
         continue;
       }
       throw err;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 }
@@ -2256,53 +2293,53 @@ function filterInfoSection(sectionKey) {
 }
 
 const DEFAULT_NEWS_DATA = {
-  updatedAtWib: 'Sinkronisasi Raker DPR RI, KemenPANRB & BKN',
-  sourceBadge: 'Terverifikasi BKN',
-  citations: [],
+  updatedAtWib: 'Pembaruan data: 27 Desember 2026 • Portal SSCASN BKN',
+  sourceBadge: 'Jadwal Resmi SSCASN BKN',
+  citations: [{ uri: 'https://sscasn.bkn.go.id/', title: 'Portal Resmi SSCASN BKN — Timeline Pengadaan' }],
   timeline: [
     {
-      date: '17 November 2026 — Sekarang',
-      status: 'AKTIF SEKARANG',
-      title: 'Pembuatan Akun SSCASN Dibuka Lebih Awal',
-      desc: 'Pelamar sudah dapat membuat akun dan melakukan verifikasi swafoto liveness detection di sscasn.bkn.go.id untuk menghindari antrean server saat pendaftaran dibuka.'
+      date: 'Mengikuti masa pendaftaran: 27 November–27 Desember 2026',
+      status: 'AKUN & LIVENESS',
+      title: 'Pembuatan Akun SSCASN dan Verifikasi Liveness',
+      desc: 'Buat akun dan lengkapi data melalui portal SSCASN. Portal tidak mencantumkan periode terpisah untuk liveness detection; ikuti petunjuk verifikasi yang tampil pada akun.'
     },
     {
-      date: '25 – 27 November 2026',
-      status: 'TAHAP BERIKUTNYA',
-      title: 'Pengumuman Resmi Seleksi & Rincian Formasi',
-      desc: 'Rilis resmi formasi oleh BKN dan masing-masing kementerian/lembaga pusat setelah finalisasi pleno Panselnas.'
+      date: '25 November–9 Desember 2026',
+      status: 'PENGUMUMAN FORMASI',
+      title: 'Pengumuman Lowongan dan Rincian Formasi',
+      desc: 'Periksa lowongan dan rincian formasi pada portal SSCASN serta pengumuman instansi pusat atau daerah yang dituju.'
     },
     {
-      date: 'Mulai Jumat, 27 November 2026',
+      date: '27 November–27 Desember 2026',
       status: 'PENDAFTARAN',
-      title: 'Pembukaan Pendaftaran & Unggah Dokumen',
-      desc: 'Pelamar memilih 1 instansi dan 1 jabatan sesuai kualifikasi ijazah serta mengunggah berkas persyaratan bermeterai.'
+      title: 'Pendaftaran Seleksi dan Unggah Dokumen',
+      desc: 'Pendaftaran dilakukan melalui SSCASN sesuai formasi. Pastikan pilihan instansi/jabatan dan dokumen mengikuti persyaratan pada pengumuman instansi.'
     },
     {
-      date: 'Pekan Pertama Desember 2026',
-      status: 'VERIFIKASI',
-      title: 'Seleksi Administrasi, Hasil & Masa Sanggah',
-      desc: 'Verifikasi kesesuaian dokumen oleh instansi, pengumuman hasil administrasi (MS/TMS), serta pengajuan sanggah bagi pelamar.'
+      date: 'Hasil: 5–8 Januari 2027 • Sanggah: 9–11 Januari • Pasca-sanggah: 14–16 Januari',
+      status: 'SELEKSI ADMINISTRASI',
+      title: 'Hasil Seleksi Administrasi dan Masa Sanggah',
+      desc: 'Instansi mengumumkan hasil administrasi pada 5–8 Januari 2027. Masa sanggah berlangsung 9–11 Januari, dilanjutkan pengumuman pasca-sanggah pada 14–16 Januari 2027.'
     },
     {
-      date: 'Januari – Maret 2027',
-      status: 'UJIAN CAT BKN',
-      title: 'Pelaksanaan Ujian SKD & SKB Berbasis CAT',
-      desc: 'Pelaksanaan Seleksi Kompetensi Dasar (110 soal) dilanjutkan Seleksi Kompetensi Bidang (peringkat 3× formasi) hingga penetapan NIP target 1 Juni 2027.'
+      date: 'SKD: 2–21 Februari 2027 • SKB CAT: 30 Maret–6 April 2027 • Non-CAT: 3–12 April',
+      status: 'SKD & SKB',
+      title: 'Pelaksanaan Seleksi Kompetensi',
+      desc: 'Jadwal/lokasi SKD diumumkan 27 Januari–1 Februari dan hasilnya 1–7 Maret 2027. Jadwal SKB/SKT/SKTT diumumkan 24–29 Maret; pelaksanaan mengikuti metode CAT atau non-CAT sesuai instansi.'
     }
   ],
   highlights: [
     {
-      title: '1. Total Kuota 167.113 Formasi Instansi Pusat',
-      body: 'Gelombang November 2026 memprioritaskan kementerian/lembaga pusat dan program strategis nasional (belum termasuk formasi Pemda).'
+      title: '1. Jadwal Pengumuman dan Pendaftaran',
+      body: 'Portal SSCASN mencantumkan pengumuman lowongan 25 November–9 Desember 2026 dan pendaftaran 27 November–27 Desember 2026. Rincian formasi mengikuti pengumuman masing-masing instansi.'
     },
     {
-      title: '2. Instansi yang Sudah Mengonfirmasi Formasi',
-      body: 'Mahkamah Agung (4.430 formasi), Kementerian Keuangan (1.915 formasi SMA/SMK–S1), Kemendikdasmen (1.460 formasi), Kemenkes & BSSN.'
+      title: '2. Seleksi Administrasi',
+      body: 'Hasil seleksi administrasi dijadwalkan 5–8 Januari 2027, masa sanggah 9–11 Januari, dan pengumuman pasca-sanggah 14–16 Januari 2027.'
     },
     {
-      title: '3. Kebijakan PPPK & Rekrutmen Khusus Guru',
-      body: 'Pegawai PPPK yang memenuhi syarat diperbolehkan melamar CPNS 2026. Untuk rekrutmen CPNS khusus guru nasional dijadwalkan menyusul Maret 2027 (tes Juli 2027).'
+      title: '3. SKD dan SKB',
+      body: 'SKD/Selkom dijadwalkan 2–21 Februari 2027. SKB/SKT/SKTT metode CAT berlangsung 30 Maret–6 April 2027; metode non-CAT 3–12 April 2027.'
     }
   ]
 };
@@ -2387,7 +2424,8 @@ async function refreshLiveCpnsNewsWithAI(isSilentAuto = false) {
 
   try {
     const wib = getWibDateParts();
-    const prompt = `Cari berita terbaru resmi dari BKN, KemenPANRB, dan SSCASN mengenai jadwal pendaftaran, pengumuman formasi, dan tahapan seleksi CPNS 2026–2027 di Indonesia per hari ini (${wib.dateString}).
+    const prompt = `Cari jadwal dan berita seleksi CASN 2026–2027 terbaru per ${wib.dateString}, dengan prioritas portal resmi SSCASN BKN (https://sscasn.bkn.go.id/) dan pengumuman resmi BKN/instansi.
+  Jangan mengarang tanggal, kuota, kebijakan, atau tahap. Jika tanggal suatu tahap tidak diumumkan, tulis "belum diumumkan". Bedakan jadwal nasional dari jadwal khusus instansi.
 Kembalikan HANYA JSON valid (tanpa markdown) dengan struktur persis berikut:
 {
   "timeline": [
@@ -3136,7 +3174,7 @@ function saveUserApiKey() {
   } else {
     safeStorage.removeItem(STORAGE_KEYS.USER_API_KEY);
     refreshApiKeyUI();
-    showToast('Menggunakan API Key bawaan aplikasi.', 'info');
+    showToast('Tidak ada API key tersimpan; menggunakan mode fallback.', 'info');
   }
 }
 
